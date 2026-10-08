@@ -7,14 +7,17 @@ extends Control
 ## y del alto. Reproduce el contorno original con un margen inferior
 ## al 0.5 % del ancho.
 ##
-## El corazon se dibuja entero en tono atenuado y encima se repinta en
-## rojo pleno la fraccion que sigue viva, recortada de izquierda a
-## derecha. La silueta nunca se rompe: solo cambia cuanto de ella esta
-## encendido, igual que en los archivos "Perdida de corazon *.png".
+## El corazon se dibuja entero en tono atenuado y encima se repintan en
+## rojo pleno los cuadrados que siguen intactos. La silueta nunca se
+## rompe ni se parte por la mitad: lo que cambia es que piezas quedan
+## encendidas, igual que en los archivos "Perdida de corazon *.png".
 ##
-## El corte es proporcional y no por piezas, porque el dano del juego
-## llega en cuartos de corazon (0.5 en facil, 0.75 en media) y los tres
-## cuadrados del diseno solo permitirian tercios.
+## Para eso el corazon se construye con tres cuadrados girados, y el
+## dano apaga uno cada vez:
+##   -0.25 (facil)   se apaga el lobulo derecho
+##   -0.50 (media)   se apaga tambien el cuerpo
+##   -0.75           resiste solo el lobulo izquierdo
+##   -1.00           el corazon desaparece
 
 const COLOR_LLENO := Color("#C52424")
 ## El cuadro herido es el mismo rojo con opacidad reducida.
@@ -94,17 +97,39 @@ func _dibujar_corazon(origen: Vector2, porcion: float) -> void:
 	if porcion >= 1.0:
 		return
 
-	# La parte viva se recorta por proporcion y no por piezas enteras.
-	# El dano del juego llega en cuartos (0.5, 0.75, 0.25 de corazon) y
-	# los tres cuadrados solo permiten tercios, asi que repartir por
-	# pieza dejaba fallos sin cambio visible. Cortando por area el
-	# descuento siempre se nota.
-	var alto := ANCHO * RAZON_ALTO
-	var recorte := _rectangulo(
-		Rect2(origen.x, origen.y, ANCHO * porcion, alto)
-	)
-	for trozo in Geometry2D.intersect_polygons(recorte, silueta):
-		draw_colored_polygon(trozo, COLOR_LLENO)
+	# El dano apaga cuadrados enteros, que es para lo que el corazon se
+	# construyo con tres piezas. Segun los archivos de diseno:
+	#   -0.25 (facil)   se apaga el lobulo derecho
+	#   -0.50 (media)   se apaga tambien el cuerpo
+	#   -0.75           queda solo el lobulo izquierdo
+	# El corazon nunca se parte por la mitad: cambia que cuadros siguen
+	# encendidos.
+	var y_hombros := origen.y + ANCHO * RAZON_ALTO * RAZON_HOMBROS
+	var lobulo_izq := _rombo(Vector2(origen.x + ANCHO * 0.332, y_hombros), ANCHO * 0.664)
+	var lobulo_der := _rombo(Vector2(origen.x + ANCHO * 0.667, y_hombros), ANCHO * 0.664)
+	var cuerpo := _rombo(Vector2(origen.x + ANCHO * 0.5, y_hombros), ANCHO * 0.998)
+
+	# Los umbrales se leen sobre lo que falta, no sobre lo que queda:
+	# medio corazon perdido (el fallo de facil) apaga un solo cuadro, y
+	# tres cuartos (el de media) apagan dos. Comparar contra la porcion
+	# restante dejaba el caso de 0.5 justo en el borde y se apagaban dos
+	# cuadros donde el diseno pide uno.
+	var perdida := 1.0 - porcion
+	var encendidas: Array = []
+	if perdida <= 0.5:
+		# Facil: cae el lobulo derecho. El cuerpo se queda, pero
+		# recortado, porque por debajo cubre la zona del lobulo caido y
+		# volveria a encender lo que acaba de apagarse.
+		encendidas = [lobulo_izq]
+		for resto in Geometry2D.clip_polygons(cuerpo, lobulo_der):
+			encendidas.append(resto)
+	elif perdida <= 0.75:
+		# Media: cae tambien el cuerpo y resiste el lobulo izquierdo.
+		encendidas = [lobulo_izq]
+
+	for pieza in encendidas:
+		for trozo in Geometry2D.intersect_polygons(pieza, silueta):
+			draw_colored_polygon(trozo, COLOR_LLENO)
 
 
 func _silueta(origen: Vector2) -> PackedVector2Array:
@@ -115,10 +140,13 @@ func _silueta(origen: Vector2) -> PackedVector2Array:
 	return puntos
 
 
-func _rectangulo(r: Rect2) -> PackedVector2Array:
+## Un cuadrado girado 45 grados: el bloque con el que esta construido
+## el corazon en el diseno original.
+func _rombo(centro: Vector2, diagonal: float) -> PackedVector2Array:
+	var r := diagonal * 0.5
 	return PackedVector2Array([
-		r.position,
-		r.position + Vector2(r.size.x, 0.0),
-		r.position + r.size,
-		r.position + Vector2(0.0, r.size.y),
+		centro + Vector2(0.0, -r),
+		centro + Vector2(r, 0.0),
+		centro + Vector2(0.0, r),
+		centro + Vector2(-r, 0.0),
 	])
