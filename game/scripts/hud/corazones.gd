@@ -7,16 +7,14 @@ extends Control
 ## y del alto. Reproduce el contorno original con un margen inferior
 ## al 0.5 % del ancho.
 ##
-## Para el dano fraccionario el corazon se reparte en tres piezas, los
-## tres cuadros del diseno: lobulo izquierdo, lobulo derecho y cuerpo.
-## Cada una se recorta contra la silueta, de modo que atenuar una no
-## altera el contorno exterior.
+## El corazon se dibuja entero en tono atenuado y encima se repinta en
+## rojo pleno la fraccion que sigue viva, recortada de izquierda a
+## derecha. La silueta nunca se rompe: solo cambia cuanto de ella esta
+## encendido, igual que en los archivos "Perdida de corazon *.png".
 ##
-## Reparto de un corazon, de 1.0 a 0.0:
-##   -0.25  se atenua el cuerpo
-##   -0.50  se atenua tambien el lobulo derecho
-##   -0.75  queda solo el lobulo izquierdo
-##   -1.00  el corazon desaparece
+## El corte es proporcional y no por piezas, porque el dano del juego
+## llega en cuartos de corazon (0.5 en facil, 0.75 en media) y los tres
+## cuadrados del diseno solo permitirian tercios.
 
 const COLOR_LLENO := Color("#C52424")
 ## El cuadro herido es el mismo rojo con opacidad reducida.
@@ -96,30 +94,17 @@ func _dibujar_corazon(origen: Vector2, porcion: float) -> void:
 	if porcion >= 1.0:
 		return
 
-	var y_hombros := origen.y + ANCHO * RAZON_ALTO * RAZON_HOMBROS
-
-	# Los tres cuadrados girados del diseno, con el centro sobre la
-	# linea de hombros: los lobulos a un tercio y dos tercios del ancho,
-	# y el cuerpo en el medio con la diagonal completa.
-	var lobulo_izq := _rombo(Vector2(origen.x + ANCHO * 0.332, y_hombros), ANCHO * 0.664)
-	var lobulo_der := _rombo(Vector2(origen.x + ANCHO * 0.667, y_hombros), ANCHO * 0.664)
-	var cuerpo := _rombo(Vector2(origen.x + ANCHO * 0.5, y_hombros), ANCHO * 0.998)
-
-	# Sobre el corazon ya atenuado se repintan en rojo pleno las piezas
-	# intactas. Un corazon son tres cuadros, asi que cada tercio de
-	# perdida apaga uno: a 0.5 quedan dos plenos, como en el archivo
-	# "Perdida de corazon faciil.png". El lobulo izquierdo cae ultimo.
-	var plenas: Array = []
-	if porcion >= 1.0:
-		plenas = [cuerpo, lobulo_der, lobulo_izq]
-	elif porcion > 0.25:
-		plenas = [cuerpo, lobulo_izq]
-	elif porcion > 0.0:
-		plenas = [lobulo_izq]
-
-	for pieza in plenas:
-		for trozo in Geometry2D.intersect_polygons(pieza, silueta):
-			draw_colored_polygon(trozo, COLOR_LLENO)
+	# La parte viva se recorta por proporcion y no por piezas enteras.
+	# El dano del juego llega en cuartos (0.5, 0.75, 0.25 de corazon) y
+	# los tres cuadrados solo permiten tercios, asi que repartir por
+	# pieza dejaba fallos sin cambio visible. Cortando por area el
+	# descuento siempre se nota.
+	var alto := ANCHO * RAZON_ALTO
+	var recorte := _rectangulo(
+		Rect2(origen.x, origen.y, ANCHO * porcion, alto)
+	)
+	for trozo in Geometry2D.intersect_polygons(recorte, silueta):
+		draw_colored_polygon(trozo, COLOR_LLENO)
 
 
 func _silueta(origen: Vector2) -> PackedVector2Array:
@@ -130,13 +115,10 @@ func _silueta(origen: Vector2) -> PackedVector2Array:
 	return puntos
 
 
-## Un cuadrado girado 45 grados: el bloque con el que esta construido
-## el corazon en el diseno original.
-func _rombo(centro: Vector2, diagonal: float) -> PackedVector2Array:
-	var r := diagonal * 0.5
+func _rectangulo(r: Rect2) -> PackedVector2Array:
 	return PackedVector2Array([
-		centro + Vector2(0.0, -r),
-		centro + Vector2(r, 0.0),
-		centro + Vector2(0.0, r),
-		centro + Vector2(-r, 0.0),
+		r.position,
+		r.position + Vector2(r.size.x, 0.0),
+		r.position + r.size,
+		r.position + Vector2(0.0, r.size.y),
 	])

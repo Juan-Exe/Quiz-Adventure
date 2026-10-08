@@ -555,13 +555,16 @@ func _secuencia_ataque_heroe() -> void:
 	enemigo.texture = ENEMIGO_HERIDO
 	await get_tree().create_timer(DURACION_IMPACTO).timeout
 
+	# Los sprites vuelven a reposo antes de emprender el regreso: el
+	# golpe ya ocurrio, y retroceder con la pose de ataque se lee como
+	# si el personaje caminara de espaldas golpeando.
+	heroe.texture = HEROE_IDLE
+	enemigo.texture = ENEMIGO_IDLE
+
 	var tween_vuelta := create_tween()
 	tween_vuelta.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween_vuelta.tween_property(heroe, "position", heroe_posicion_original, DURACION_EMBESTIDA)
 	await tween_vuelta.finished
-
-	heroe.texture = HEROE_IDLE
-	enemigo.texture = ENEMIGO_IDLE
 
 
 func _secuencia_ataque_enemigo() -> void:
@@ -578,13 +581,14 @@ func _secuencia_ataque_enemigo() -> void:
 	heroe.texture = HEROE_HERIDO
 	await get_tree().create_timer(DURACION_IMPACTO).timeout
 
+	# Igual que en el ataque del heroe: reposo antes de retroceder.
+	enemigo.texture = ENEMIGO_IDLE
+	heroe.texture = HEROE_IDLE
+
 	var tween_vuelta := create_tween()
 	tween_vuelta.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween_vuelta.tween_property(enemigo, "position", enemigo_posicion_original, DURACION_EMBESTIDA)
 	await tween_vuelta.finished
-
-	enemigo.texture = ENEMIGO_IDLE
-	heroe.texture = HEROE_IDLE
 
 
 func _pintar_boton(indice: int, color: Color) -> void:
