@@ -52,3 +52,6 @@ backend/.pytest_cache/
 # Solucionario del banco de preguntas: se consulta en local y no se
 # versiona, para no distribuir las respuestas junto al codigo.
 /RESPUESTAS.md
+
+# Capturas de las pruebas de juego: material de trabajo, no del repo.
+/prueba/

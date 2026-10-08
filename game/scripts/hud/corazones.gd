@@ -121,19 +121,16 @@ func _dibujar_corazon(origen: Vector2, porcion: float) -> void:
 	var encendidas: Array = []
 	match cuartos:
 		3:
-			# Tres cuartos: cae el lobulo derecho. El cuerpo se queda,
-			# pero recortado, porque por debajo cubre esa misma zona y
-			# volveria a encender lo que acaba de apagarse.
-			encendidas = [lobulo_izq]
-			for resto in Geometry2D.clip_polygons(cuerpo, lobulo_der):
-				encendidas.append(resto)
+			# Tres cuartos: se apaga la punta superior del lobulo
+			# derecho. El cuerpo sigue encendido entero, de modo que la
+			# figura conserva su forma de corazon.
+			encendidas = [cuerpo, lobulo_izq]
+			encendidas = _bajo_hombros(encendidas, origen, y_hombros)
+			encendidas.append(lobulo_izq)
 		2:
-			# Media: resisten el lobulo izquierdo y el cuerpo, de modo
-			# que se apaga toda la mitad derecha.
-			encendidas = [lobulo_izq]
-			for resto in Geometry2D.clip_polygons(cuerpo, lobulo_der):
-				encendidas.append(resto)
-			encendidas = _mitad_izquierda(encendidas, origen)
+			# Media: se apaga toda la mitad derecha y resiste la
+			# izquierda, lobulo y cuerpo incluidos.
+			encendidas = _mitad_izquierda([cuerpo, lobulo_izq], origen)
 		1:
 			# Un cuarto: solo queda el lobulo izquierdo.
 			encendidas = [lobulo_izq]
@@ -149,6 +146,21 @@ func _silueta(origen: Vector2) -> PackedVector2Array:
 	for p in PERFIL:
 		puntos.append(origen + Vector2(p.x * ANCHO, p.y * alto))
 	return puntos
+
+
+## Recorta unas piezas a la zona que queda por debajo de los hombros.
+## Sirve para el primer cuarto de dano: se apaga solo la punta superior
+## derecha y el resto del corazon mantiene su contorno.
+func _bajo_hombros(piezas: Array, origen: Vector2, y_hombros: float) -> Array:
+	var alto := ANCHO * RAZON_ALTO
+	var zona := _rectangulo(
+		Rect2(origen.x, y_hombros, ANCHO, origen.y + alto - y_hombros)
+	)
+	var salida: Array = []
+	for pieza in piezas:
+		for trozo in Geometry2D.intersect_polygons(pieza, zona):
+			salida.append(trozo)
+	return salida
 
 
 ## Recorta unas piezas a la mitad izquierda del corazon, para el estado
