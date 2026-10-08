@@ -106,13 +106,15 @@ func _dibujar_corazon(origen: Vector2, porcion: float) -> void:
 	var cuerpo := _rombo(Vector2(origen.x + ANCHO * 0.5, y_hombros), ANCHO * 0.998)
 
 	# Sobre el corazon ya atenuado se repintan en rojo pleno las piezas
-	# intactas. El lobulo izquierdo es el ultimo en caer.
+	# intactas. Un corazon son tres cuadros, asi que cada tercio de
+	# perdida apaga uno: a 0.5 quedan dos plenos, como en el archivo
+	# "Perdida de corazon faciil.png". El lobulo izquierdo cae ultimo.
 	var plenas: Array = []
-	if porcion > 0.75:
+	if porcion >= 1.0:
 		plenas = [cuerpo, lobulo_der, lobulo_izq]
-	elif porcion > 0.5:
-		plenas = [cuerpo, lobulo_izq]
 	elif porcion > 0.25:
+		plenas = [cuerpo, lobulo_izq]
+	elif porcion > 0.0:
 		plenas = [lobulo_izq]
 
 	for pieza in plenas:

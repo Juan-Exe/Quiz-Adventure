@@ -9,6 +9,12 @@ const DURACION_FADE := 0.15
 const DURACION_EMBESTIDA := 0.25
 const DURACION_IMPACTO := 0.5
 
+## Estela de movimiento: copias del sprite que se quedan atras durante
+## la embestida y se desvanecen, para sugerir velocidad.
+const ESTELAS := 5
+const ESTELA_OPACIDAD := 0.32
+const ESTELA_DURACION := 0.22
+
 const HEROE_IDLE := preload("res://assets/sprites/heroe/heroe_idle.png")
 const HEROE_ATAQUE := preload("res://assets/sprites/heroe/heroe_ataque.png")
 const HEROE_HERIDO := preload("res://assets/sprites/heroe/heroe_herido.png")
@@ -491,11 +497,52 @@ func _mostrar_pantalla_fin(titulo: String, detalle: String, color: Color) -> voi
 
 # --- Animaciones -----------------------------------------------------
 
+## Deja una estela detras de un combatiente mientras se desplaza.
+##
+## Godot no ofrece desenfoque de movimiento en 2D, asi que se simula
+## con copias del sprite que se sueltan de forma escalonada durante la
+## embestida: cada una se queda en el sitio y se desvanece, de modo que
+## el personaje arrastra un rastro borroso en la direccion del golpe.
+func _lanzar_estela(combatiente: TextureRect) -> void:
+	for i in ESTELAS:
+		# Las copias salen repartidas a lo largo del desplazamiento.
+		var retraso := DURACION_EMBESTIDA * float(i) / float(ESTELAS)
+		_crear_copia_estela(combatiente, retraso, float(i) / float(ESTELAS))
+
+
+func _crear_copia_estela(
+	combatiente: TextureRect, retraso: float, avance: float
+) -> void:
+	if retraso > 0.0:
+		await get_tree().create_timer(retraso).timeout
+	# El combatiente pudo terminar su animacion antes de este retraso.
+	if not is_instance_valid(combatiente):
+		return
+
+	var copia := TextureRect.new()
+	copia.texture = combatiente.texture
+	copia.expand_mode = combatiente.expand_mode
+	copia.stretch_mode = combatiente.stretch_mode
+	copia.size = combatiente.size
+	copia.position = combatiente.position
+	copia.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Las copias mas tardias son mas tenues: el rastro se va apagando.
+	copia.modulate = Color(1.0, 1.0, 1.0, ESTELA_OPACIDAD * (1.0 - avance * 0.5))
+	# Por debajo del combatiente, para que el sprite nitido mande.
+	combatiente.get_parent().add_child(copia)
+	combatiente.get_parent().move_child(copia, combatiente.get_index())
+
+	var tween := create_tween()
+	tween.tween_property(copia, "modulate:a", 0.0, ESTELA_DURACION)
+	await tween.finished
+	copia.queue_free()
+
 func _secuencia_ataque_heroe() -> void:
 	var destino := Vector2(
 		enemigo_posicion_original.x - heroe.size.x * 0.6, heroe_posicion_original.y
 	)
 
+	_lanzar_estela(heroe)
 	var tween := create_tween()
 	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(heroe, "position", destino, DURACION_EMBESTIDA)
@@ -505,6 +552,7 @@ func _secuencia_ataque_heroe() -> void:
 	enemigo.texture = ENEMIGO_HERIDO
 	await get_tree().create_timer(DURACION_IMPACTO).timeout
 
+	_lanzar_estela(heroe)
 	var tween_vuelta := create_tween()
 	tween_vuelta.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween_vuelta.tween_property(heroe, "position", heroe_posicion_original, DURACION_EMBESTIDA)
@@ -519,6 +567,7 @@ func _secuencia_ataque_enemigo() -> void:
 		heroe_posicion_original.x + heroe.size.x * 0.6, enemigo_posicion_original.y
 	)
 
+	_lanzar_estela(enemigo)
 	var tween := create_tween()
 	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(enemigo, "position", destino, DURACION_EMBESTIDA)
@@ -528,6 +577,7 @@ func _secuencia_ataque_enemigo() -> void:
 	heroe.texture = HEROE_HERIDO
 	await get_tree().create_timer(DURACION_IMPACTO).timeout
 
+	_lanzar_estela(enemigo)
 	var tween_vuelta := create_tween()
 	tween_vuelta.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween_vuelta.tween_property(enemigo, "position", enemigo_posicion_original, DURACION_EMBESTIDA)
