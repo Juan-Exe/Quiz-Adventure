@@ -9,11 +9,12 @@ const DURACION_FADE := 0.15
 const DURACION_EMBESTIDA := 0.25
 const DURACION_IMPACTO := 0.5
 
-## Estela de movimiento: copias del sprite que se quedan atras durante
-## la embestida y se desvanecen, para sugerir velocidad.
-const ESTELAS := 5
-const ESTELA_OPACIDAD := 0.32
-const ESTELA_DURACION := 0.22
+## Desenfoque de movimiento: cuanto se difumina el sprite por cada
+## unidad de velocidad, y el tope para que no se vuelva ilegible.
+## El factor esta calibrado para que la embestida, que alcanza unos
+## 4500 px/s, llegue a un arrastre de 0.05 del ancho del sprite.
+const DESENFOQUE_POR_VELOCIDAD := 0.0065
+const DESENFOQUE_MAXIMO := 0.075
 
 const HEROE_IDLE := preload("res://assets/sprites/heroe/heroe_idle.png")
 const HEROE_ATAQUE := preload("res://assets/sprites/heroe/heroe_ataque.png")
@@ -60,6 +61,13 @@ const Reglas := preload("res://scripts/reglas.gd")
 var heroe_posicion_original: Vector2
 var enemigo_posicion_original: Vector2
 
+const SHADER_DESENFOQUE := preload(
+	"res://assets/shaders/desenfoque_movimiento.gdshader"
+)
+## Posicion del fotograma anterior, para medir la velocidad de cada
+## combatiente y traducirla en desenfoque.
+var _posicion_previa: Dictionary = {}
+
 const OPCIONES := ["a", "b", "c", "d"]
 
 var reglas: Reglas
@@ -98,6 +106,11 @@ func _ready() -> void:
 	corazones = reglas.CORAZONES_INICIALES
 	heroe_posicion_original = heroe.position
 	enemigo_posicion_original = enemigo.position
+	for combatiente in [heroe, enemigo]:
+		var material := ShaderMaterial.new()
+		material.shader = SHADER_DESENFOQUE
+		combatiente.material = material
+		_posicion_previa[combatiente] = combatiente.position
 	http_request.request_completed.connect(_on_request_completed)
 	for i in botones.size():
 		botones[i].pressed.connect(_on_respuesta_pressed.bind(i))
@@ -113,6 +126,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_actualizar_desenfoque(delta)
+
 	if not cronometro_activo:
 		return
 	tiempo_restante = maxf(tiempo_restante - delta, 0.0)
@@ -497,52 +512,40 @@ func _mostrar_pantalla_fin(titulo: String, detalle: String, color: Color) -> voi
 
 # --- Animaciones -----------------------------------------------------
 
-## Deja una estela detras de un combatiente mientras se desplaza.
+## Difumina a cada combatiente segun lo rapido que se este moviendo.
 ##
-## Godot no ofrece desenfoque de movimiento en 2D, asi que se simula
-## con copias del sprite que se sueltan de forma escalonada durante la
-## embestida: cada una se queda en el sitio y se desvanece, de modo que
-## el personaje arrastra un rastro borroso en la direccion del golpe.
-func _lanzar_estela(combatiente: TextureRect) -> void:
-	for i in ESTELAS:
-		# Las copias salen repartidas a lo largo del desplazamiento.
-		var retraso := DURACION_EMBESTIDA * float(i) / float(ESTELAS)
-		_crear_copia_estela(combatiente, retraso, float(i) / float(ESTELAS))
-
-
-func _crear_copia_estela(
-	combatiente: TextureRect, retraso: float, avance: float
-) -> void:
-	if retraso > 0.0:
-		await get_tree().create_timer(retraso).timeout
-	# El combatiente pudo terminar su animacion antes de este retraso.
-	if not is_instance_valid(combatiente):
+## Se mide el desplazamiento real entre fotogramas y se traduce en el
+## arrastre que aplica el shader, de modo que el sprite se emborrona
+## al embestir y recupera la nitidez al frenar, sin que la animacion
+## tenga que avisar de nada.
+func _actualizar_desenfoque(delta: float) -> void:
+	if delta <= 0.0:
 		return
+	for combatiente in [heroe, enemigo]:
+		var material := combatiente.material as ShaderMaterial
+		if material == null:
+			continue
 
-	var copia := TextureRect.new()
-	copia.texture = combatiente.texture
-	copia.expand_mode = combatiente.expand_mode
-	copia.stretch_mode = combatiente.stretch_mode
-	copia.size = combatiente.size
-	copia.position = combatiente.position
-	copia.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# Las copias mas tardias son mas tenues: el rastro se va apagando.
-	copia.modulate = Color(1.0, 1.0, 1.0, ESTELA_OPACIDAD * (1.0 - avance * 0.5))
-	# Por debajo del combatiente, para que el sprite nitido mande.
-	combatiente.get_parent().add_child(copia)
-	combatiente.get_parent().move_child(copia, combatiente.get_index())
+		var previa: Vector2 = _posicion_previa.get(combatiente, combatiente.position)
+		var velocidad: Vector2 = (combatiente.position - previa) / delta
+		_posicion_previa[combatiente] = combatiente.position
 
-	var tween := create_tween()
-	tween.tween_property(copia, "modulate:a", 0.0, ESTELA_DURACION)
-	await tween.finished
-	copia.queue_free()
+		# El arrastre va en coordenadas UV, asi que la velocidad en
+		# pixeles se divide por el tamano del sprite.
+		var arrastre := Vector2.ZERO
+		if combatiente.size.x > 0.0 and combatiente.size.y > 0.0:
+			arrastre = Vector2(
+				velocidad.x / combatiente.size.x, velocidad.y / combatiente.size.y
+			) * DESENFOQUE_POR_VELOCIDAD
+		arrastre = arrastre.limit_length(DESENFOQUE_MAXIMO)
+
+		material.set_shader_parameter("desplazamiento", arrastre)
 
 func _secuencia_ataque_heroe() -> void:
 	var destino := Vector2(
 		enemigo_posicion_original.x - heroe.size.x * 0.6, heroe_posicion_original.y
 	)
 
-	_lanzar_estela(heroe)
 	var tween := create_tween()
 	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(heroe, "position", destino, DURACION_EMBESTIDA)
@@ -552,7 +555,6 @@ func _secuencia_ataque_heroe() -> void:
 	enemigo.texture = ENEMIGO_HERIDO
 	await get_tree().create_timer(DURACION_IMPACTO).timeout
 
-	_lanzar_estela(heroe)
 	var tween_vuelta := create_tween()
 	tween_vuelta.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween_vuelta.tween_property(heroe, "position", heroe_posicion_original, DURACION_EMBESTIDA)
@@ -567,7 +569,6 @@ func _secuencia_ataque_enemigo() -> void:
 		heroe_posicion_original.x + heroe.size.x * 0.6, enemigo_posicion_original.y
 	)
 
-	_lanzar_estela(enemigo)
 	var tween := create_tween()
 	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(enemigo, "position", destino, DURACION_EMBESTIDA)
@@ -577,7 +578,6 @@ func _secuencia_ataque_enemigo() -> void:
 	heroe.texture = HEROE_HERIDO
 	await get_tree().create_timer(DURACION_IMPACTO).timeout
 
-	_lanzar_estela(enemigo)
 	var tween_vuelta := create_tween()
 	tween_vuelta.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween_vuelta.tween_property(enemigo, "position", enemigo_posicion_original, DURACION_EMBESTIDA)
