@@ -20,8 +20,12 @@ extends Control
 ##   -1.00           el corazon desaparece
 
 const COLOR_LLENO := Color("#C52424")
-## El cuadro herido es el mismo rojo con opacidad reducida.
-const COLOR_HERIDO := Color("#C52424", 0.45)
+## El cuadro perdido es un gris azulado opaco, no el mismo rojo
+## translucido: sobre el cielo claro de la escena la version
+## semitransparente se confundia con el fondo y el primer fallo pasaba
+## desapercibido. Este tono mantiene distancia tanto del cielo como del
+## rojo vivo, de modo que un cuadro apagado se lee como un hueco.
+const COLOR_HERIDO := Color("#4A5866")
 
 ## Ancho de un corazon; el resto de medidas se derivan de el.
 const ANCHO := 30.0
@@ -109,23 +113,30 @@ func _dibujar_corazon(origen: Vector2, porcion: float) -> void:
 	var lobulo_der := _rombo(Vector2(origen.x + ANCHO * 0.667, y_hombros), ANCHO * 0.664)
 	var cuerpo := _rombo(Vector2(origen.x + ANCHO * 0.5, y_hombros), ANCHO * 0.998)
 
-	# Los umbrales se leen sobre lo que falta, no sobre lo que queda:
-	# medio corazon perdido (el fallo de facil) apaga un solo cuadro, y
-	# tres cuartos (el de media) apagan dos. Comparar contra la porcion
-	# restante dejaba el caso de 0.5 justo en el borde y se apagaban dos
-	# cuadros donde el diseno pide uno.
-	var perdida := 1.0 - porcion
+	# El corazon se vacia en cuartos, porque el dano del juego llega en
+	# 0.25, 0.5, 0.75 y 1.0 y asi cada fallo cae en un limite exacto.
+	# Con tercios, el paso de 0.5 a 0.0 en facil no mostraba estado
+	# intermedio y el fallo parecia no descontar.
+	var cuartos := int(round(porcion * 4.0))
 	var encendidas: Array = []
-	if perdida <= 0.5:
-		# Facil: cae el lobulo derecho. El cuerpo se queda, pero
-		# recortado, porque por debajo cubre la zona del lobulo caido y
-		# volveria a encender lo que acaba de apagarse.
-		encendidas = [lobulo_izq]
-		for resto in Geometry2D.clip_polygons(cuerpo, lobulo_der):
-			encendidas.append(resto)
-	elif perdida <= 0.75:
-		# Media: cae tambien el cuerpo y resiste el lobulo izquierdo.
-		encendidas = [lobulo_izq]
+	match cuartos:
+		3:
+			# Tres cuartos: cae el lobulo derecho. El cuerpo se queda,
+			# pero recortado, porque por debajo cubre esa misma zona y
+			# volveria a encender lo que acaba de apagarse.
+			encendidas = [lobulo_izq]
+			for resto in Geometry2D.clip_polygons(cuerpo, lobulo_der):
+				encendidas.append(resto)
+		2:
+			# Media: resisten el lobulo izquierdo y el cuerpo, de modo
+			# que se apaga toda la mitad derecha.
+			encendidas = [lobulo_izq]
+			for resto in Geometry2D.clip_polygons(cuerpo, lobulo_der):
+				encendidas.append(resto)
+			encendidas = _mitad_izquierda(encendidas, origen)
+		1:
+			# Un cuarto: solo queda el lobulo izquierdo.
+			encendidas = [lobulo_izq]
 
 	for pieza in encendidas:
 		for trozo in Geometry2D.intersect_polygons(pieza, silueta):
@@ -138,6 +149,28 @@ func _silueta(origen: Vector2) -> PackedVector2Array:
 	for p in PERFIL:
 		puntos.append(origen + Vector2(p.x * ANCHO, p.y * alto))
 	return puntos
+
+
+## Recorta unas piezas a la mitad izquierda del corazon, para el estado
+## de media vida: el corte cae sobre el eje de la V, asi que la figura
+## sigue leyendose como un corazon mordido y no como un trozo suelto.
+func _mitad_izquierda(piezas: Array, origen: Vector2) -> Array:
+	var alto := ANCHO * RAZON_ALTO
+	var mitad := _rectangulo(Rect2(origen.x, origen.y, ANCHO * 0.5, alto))
+	var salida: Array = []
+	for pieza in piezas:
+		for trozo in Geometry2D.intersect_polygons(pieza, mitad):
+			salida.append(trozo)
+	return salida
+
+
+func _rectangulo(r: Rect2) -> PackedVector2Array:
+	return PackedVector2Array([
+		r.position,
+		r.position + Vector2(r.size.x, 0.0),
+		r.position + r.size,
+		r.position + Vector2(0.0, r.size.y),
+	])
 
 
 ## Un cuadrado girado 45 grados: el bloque con el que esta construido
