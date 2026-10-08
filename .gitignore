@@ -37,6 +37,8 @@ backend/.pytest_cache/
 # Documentos de diseño / referencia (privados, no se suben al repo)
 *.xlsx
 *.xls
+*.docx
+*.doc
 /Prototipo*.png
 /prototipo*.png
 /Ataque.png
@@ -44,3 +46,9 @@ backend/.pytest_cache/
 /enemigo atacando.png
 /Enemigo herido.png
 /herido.png
+/Corazones.png
+/Perdida de corazon*.png
+
+# Solucionario del banco de preguntas: se consulta en local y no se
+# versiona, para no distribuir las respuestas junto al codigo.
+/RESPUESTAS.md

@@ -2,7 +2,7 @@ extends Control
 
 
 func _on_jugar_pressed() -> void:
-	print("Jugar presionado - aqui cargaremos la escena del juego")
+	get_tree().change_scene_to_file("res://scenes/combate.tscn")
 
 
 func _on_salir_pressed() -> void:

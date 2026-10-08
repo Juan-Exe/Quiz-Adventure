@@ -5,7 +5,6 @@ const COLOR_CORRECTA := Color(0.2, 0.7, 0.3)
 const COLOR_INCORRECTA := Color(0.75, 0.2, 0.2)
 const SEGUNDOS_ANTES_DE_SIGUIENTE := 0.4
 const DURACION_FADE := 0.15
-const DIFICULTADES := ["facil", "intermedio", "dificil", "master"]
 
 const DURACION_EMBESTIDA := 0.25
 const DURACION_IMPACTO := 0.5
@@ -17,14 +16,20 @@ const ENEMIGO_IDLE := preload("res://assets/sprites/enemigo/enemigo_idle.png")
 const ENEMIGO_ATAQUE := preload("res://assets/sprites/enemigo/enemigo_ataque.png")
 const ENEMIGO_HERIDO := preload("res://assets/sprites/enemigo/enemigo_herido.png")
 
+const Reglas := preload("res://scripts/reglas.gd")
+
 ## Escena de combate: pide una pregunta al backend, la muestra con sus
 ## 4 opciones, y al responder valida contra el backend marcando en
-## verde/rojo el resultado. Elige tema al azar dentro de la dificultad
-## actual y evita repetir preguntas ya usadas en esa combinacion.
-## Las transiciones entre preguntas usan un fade suave. Tras una pausa
-## breve, pasa a la siguiente pregunta automaticamente. La referencia
-## del prototipo se puede ocultar con la tecla R mientras se ajusta
-## el layout.
+## verde/rojo el resultado.
+##
+## Sobre esa base implementa la progresion descrita en el documento de
+## reglas: puntaje, corazones, cronometro de 150 s con penalizacion por
+## lentitud, bloques de 5 preguntas por dificultad y bonus. Al acertar
+## 5 preguntas de un bloque el enemigo cae y se sube de dificultad.
+## Si los corazones llegan a 0 la partida termina.
+##
+## La referencia del prototipo se puede ocultar con la tecla R mientras
+## se ajusta el layout.
 
 @onready var referencia: TextureRect = $ReferenciaPrototipo
 @onready var enunciado_label: Label = $Enunciado
@@ -32,6 +37,13 @@ const ENEMIGO_HERIDO := preload("res://assets/sprites/enemigo/enemigo_herido.png
 @onready var respuestas_grid: GridContainer = $Respuestas
 @onready var heroe: TextureRect = $Heroe
 @onready var enemigo: TextureRect = $Enemigo
+@onready var indicador_corazones: Control = $HUD/Corazones
+@onready var indicador_progreso: Control = $HUD/CentradorProgreso/Progreso
+@onready var label_cronometro: Label = $HUD/Cronometro
+@onready var label_aviso: Label = $HUD/Aviso
+@onready var pantalla_fin: Panel = $PantallaFin
+@onready var titulo_fin: Label = $PantallaFin/Titulo
+@onready var detalle_fin: Label = $PantallaFin/Detalle
 @onready var botones: Array[Button] = [
 	$Respuestas/Respuesta1,
 	$Respuestas/Respuesta2,
@@ -44,6 +56,8 @@ var enemigo_posicion_original: Vector2
 
 const OPCIONES := ["a", "b", "c", "d"]
 
+var reglas: Reglas
+
 var pregunta_actual_id: int = -1
 var peticion_en_curso: bool = false
 var indice_elegido_actual: int = -1
@@ -55,15 +69,51 @@ var ya_usadas_por_combo: Dictionary = {}
 var temas_por_dificultad: Dictionary = {}
 var dificultades_consultadas: int = 0
 
+# Estado de la partida
+var puntaje: int = 0
+var corazones: float = 0.0
+var aciertos_en_bloque: int = 0
+var fallos_en_bloque: int = 0
+var fallos_totales: int = 0
+var lentas_totales: int = 0
+var partida_terminada: bool = false
+## Preguntas ya resueltas en toda la partida.
+var respondidas_totales: int = 0
+## Resultado de la pregunta en curso, para pintar su punto al avanzar.
+var ultimo_acierto: bool = false
+
+# Cronometro de la pregunta en curso
+var tiempo_restante: float = 0.0
+var cronometro_activo: bool = false
+
 
 func _ready() -> void:
+	reglas = Reglas.new()
+	corazones = reglas.CORAZONES_INICIALES
 	heroe_posicion_original = heroe.position
 	enemigo_posicion_original = enemigo.position
 	http_request.request_completed.connect(_on_request_completed)
 	for i in botones.size():
 		botones[i].pressed.connect(_on_respuesta_pressed.bind(i))
 		botones[i].mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	indicador_corazones.configurar(
+		int(reglas.CORAZONES_INICIALES), corazones
+	)
+	indicador_progreso.configurar(
+		reglas.ORDEN_DIFICULTADES, reglas.PREGUNTAS_POR_BLOQUE
+	)
+	_refrescar_hud()
 	_cargar_temas_y_empezar()
+
+
+func _process(delta: float) -> void:
+	if not cronometro_activo:
+		return
+	tiempo_restante = maxf(tiempo_restante - delta, 0.0)
+	_refrescar_cronometro()
+	if tiempo_restante <= 0.0:
+		cronometro_activo = false
+		_on_tiempo_agotado()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -71,8 +121,45 @@ func _unhandled_input(event: InputEvent) -> void:
 		referencia.visible = not referencia.visible
 
 
+# --- HUD -------------------------------------------------------------
+
+func _refrescar_hud() -> void:
+	indicador_corazones.actualizar(corazones)
+	_refrescar_cronometro()
+
+
+func _refrescar_cronometro() -> void:
+	# El cronometro solo se asoma cuando el tiempo aprieta: mientras haya
+	# margen de sobra no aparece, para no cargar la pantalla.
+	var apremia := cronometro_activo and tiempo_restante <= reglas.umbral_segundos()
+	if not apremia:
+		if label_cronometro.modulate.a > 0.0:
+			_desvanecer_cronometro()
+		return
+
+	var total := int(ceilf(tiempo_restante))
+	label_cronometro.text = "%d:%02d" % [total / 60, total % 60]
+	if label_cronometro.modulate.a < 1.0:
+		create_tween().tween_property(label_cronometro, "modulate:a", 1.0, 0.25)
+
+
+func _desvanecer_cronometro() -> void:
+	create_tween().tween_property(label_cronometro, "modulate:a", 0.0, 0.2)
+
+
+func _mostrar_aviso(texto: String, color: Color) -> void:
+	label_aviso.text = texto
+	label_aviso.add_theme_color_override("font_color", color)
+	var tween := create_tween()
+	tween.tween_property(label_aviso, "modulate:a", 1.0, 0.12)
+	tween.tween_interval(0.9)
+	tween.tween_property(label_aviso, "modulate:a", 0.0, 0.3)
+
+
+# --- Carga inicial ---------------------------------------------------
+
 func _cargar_temas_y_empezar() -> void:
-	for dificultad in DIFICULTADES:
+	for dificultad in reglas.ORDEN_DIFICULTADES:
 		var http := HTTPRequest.new()
 		add_child(http)
 		var url := "%s/preguntas/temas/%s" % [BASE_URL, dificultad]
@@ -99,17 +186,19 @@ func _on_temas_recibidos(
 			temas_por_dificultad[dificultad] = temas
 
 	# Cuando ya consultamos las 4 dificultades (tengan o no temas), arrancamos
-	# con la primera dificultad de DIFICULTADES que si tenga contenido.
-	if dificultades_consultadas == DIFICULTADES.size() and pregunta_actual_id == -1 and not peticion_en_curso:
-		for dificultad_disponible in DIFICULTADES:
+	# con la primera dificultad del orden que si tenga contenido.
+	if dificultades_consultadas == reglas.ORDEN_DIFICULTADES.size() \
+			and pregunta_actual_id == -1 and not peticion_en_curso:
+		for dificultad_disponible in reglas.ORDEN_DIFICULTADES:
 			if temas_por_dificultad.has(dificultad_disponible):
 				dificultad_actual = dificultad_disponible
 				break
-		if tema_actual == "" and temas_por_dificultad.has(dificultad_actual):
+		if temas_por_dificultad.is_empty():
+			enunciado_label.text = "No hay preguntas cargadas en el backend"
+		else:
+			_refrescar_hud()
 			_elegir_siguiente_combo()
 			pedir_pregunta()
-		elif temas_por_dificultad.is_empty():
-			enunciado_label.text = "No hay preguntas cargadas en el backend"
 
 
 func _elegir_siguiente_combo() -> void:
@@ -123,8 +212,10 @@ func _clave_combo() -> String:
 	return "%s|%s" % [dificultad_actual, tema_actual]
 
 
+# --- Peticiones ------------------------------------------------------
+
 func pedir_pregunta() -> void:
-	if peticion_en_curso:
+	if peticion_en_curso or partida_terminada:
 		return
 	if tema_actual == "":
 		return
@@ -135,7 +226,9 @@ func pedir_pregunta() -> void:
 	var usadas: Array = ya_usadas_por_combo.get(_clave_combo(), [])
 	var ya_usadas_str := ",".join(usadas.map(func(id): return str(id)))
 
-	var url := "%s/preguntas/aleatoria/%s/%s" % [BASE_URL, dificultad_actual, tema_actual.uri_encode()]
+	var url := "%s/preguntas/aleatoria/%s/%s" % [
+		BASE_URL, dificultad_actual, tema_actual.uri_encode()
+	]
 	if ya_usadas_str != "":
 		url += "?ya_usadas=%s" % ya_usadas_str
 
@@ -145,8 +238,9 @@ func pedir_pregunta() -> void:
 
 
 func _on_respuesta_pressed(indice: int) -> void:
-	if peticion_en_curso or pregunta_actual_id == -1:
+	if peticion_en_curso or pregunta_actual_id == -1 or partida_terminada:
 		return
+	cronometro_activo = false
 	peticion_en_curso = true
 	indice_elegido_actual = indice
 	for boton in botones:
@@ -218,11 +312,36 @@ func _mostrar_pregunta_animada(json: Dictionary) -> void:
 			botones[i].text = respuestas[OPCIONES[i]]
 			botones[i].disabled = false
 		peticion_en_curso = false
+		_iniciar_cronometro()
+		_refrescar_hud()
 	)
 	tween.chain().set_parallel(true)
 	tween.tween_property(enunciado_label, "modulate:a", 1.0, DURACION_FADE)
 	tween.tween_property(respuestas_grid, "modulate:a", 1.0, DURACION_FADE)
 
+
+# --- Cronometro ------------------------------------------------------
+
+func _iniciar_cronometro() -> void:
+	tiempo_restante = reglas.LIMITE_TIEMPO
+	cronometro_activo = true
+	_refrescar_cronometro()
+
+
+func _on_tiempo_agotado() -> void:
+	# Agotar el tiempo equivale a responder incorrectamente: ataca el enemigo.
+	if partida_terminada or pregunta_actual_id == -1:
+		return
+	for boton in botones:
+		boton.disabled = true
+	indice_elegido_actual = -1
+	_mostrar_aviso("TIEMPO AGOTADO", Color(0.95, 0.45, 0.3))
+	_registrar_fallo()
+	await _secuencia_ataque_enemigo()
+	_avanzar_tras_respuesta()
+
+
+# --- Resultado -------------------------------------------------------
 
 func _procesar_resultado(json: Dictionary) -> void:
 	var correcta: bool = json["correcta"]
@@ -236,16 +355,141 @@ func _procesar_resultado(json: Dictionary) -> void:
 
 	if correcta:
 		_pintar_boton(indice_elegido_actual, COLOR_CORRECTA)
+		_registrar_acierto()
 		await _secuencia_ataque_heroe()
 	else:
 		_pintar_boton(indice_elegido_actual, COLOR_INCORRECTA)
 		_pintar_boton(indice_correcto, COLOR_CORRECTA)
+		_registrar_fallo()
 		await _secuencia_ataque_enemigo()
+
+	_avanzar_tras_respuesta()
+
+
+func _registrar_acierto() -> void:
+	# El puntaje se sigue llevando internamente aunque todavia no se
+	# muestre ni se registre: las reglas lo exigen y lo usaran los
+	# checkpoints para comprar comodines.
+	var ganados := reglas.puntos_acierto(dificultad_actual)
+	if tiempo_restante > reglas.umbral_segundos():
+		ganados += reglas.BONUS_RAPIDA
+	else:
+		# Responder pasado el umbral descuenta puntos aunque se acierte.
+		ganados -= int(reglas.PENALIZACION_LENTITUD)
+		lentas_totales += 1
+
+	puntaje += ganados
+	aciertos_en_bloque += 1
+	respondidas_totales += 1
+	ultimo_acierto = true
+	indicador_progreso.registrar(true)
+	_refrescar_hud()
+
+
+func _registrar_fallo() -> void:
+	puntaje = maxi(puntaje - reglas.puntos_fallo(dificultad_actual), 0)
+	corazones = maxf(corazones - reglas.dano_fallo(dificultad_actual), 0.0)
+	fallos_en_bloque += 1
+	fallos_totales += 1
+	respondidas_totales += 1
+	ultimo_acierto = false
+	# El punto se pinta en rojo y el marcador avanza: la fila refleja
+	# las preguntas vistas, acertadas o no. Lo que no avanza es el
+	# bloque, porque solo los aciertos derrotan al enemigo.
+	indicador_progreso.registrar(false)
+	_refrescar_hud()
+
+
+func _avanzar_tras_respuesta() -> void:
+	if corazones <= 0.0:
+		_game_over()
+		return
+
+	if aciertos_en_bloque >= reglas.PREGUNTAS_POR_BLOQUE:
+		await _completar_bloque()
+		if partida_terminada:
+			return
 
 	await get_tree().create_timer(SEGUNDOS_ANTES_DE_SIGUIENTE).timeout
 	_elegir_siguiente_combo()
 	pedir_pregunta()
 
+
+func _completar_bloque() -> void:
+	# Cinco aciertos derrotan al enemigo del bloque y dan paso al
+	# siguiente nivel. El cambio de dificultad no se anuncia con texto:
+	# la fila de puntos ya muestra en que bloque esta el jugador.
+	if fallos_en_bloque == 0:
+		puntaje += reglas.BONUS_BLOQUE_SIN_ERRORES
+	_refrescar_hud()
+	await get_tree().create_timer(0.6).timeout
+
+	var siguiente := _siguiente_dificultad()
+	if siguiente == "":
+		_victoria()
+		return
+
+	dificultad_actual = siguiente
+	aciertos_en_bloque = 0
+	fallos_en_bloque = 0
+	tema_actual = ""
+	# Si el bloque costo fallos se gastaron mas preguntas que puntos
+	# tiene el grupo, asi que el marcador se alinea al inicio del
+	# siguiente en vez de arrastrar el desfase.
+	var indice_bloque := reglas.ORDEN_DIFICULTADES.find(siguiente)
+	respondidas_totales = indice_bloque * reglas.PREGUNTAS_POR_BLOQUE
+	indicador_progreso.saltar_a_bloque(indice_bloque)
+	_refrescar_hud()
+
+
+func _siguiente_dificultad() -> String:
+	var indice := reglas.ORDEN_DIFICULTADES.find(dificultad_actual)
+	for i in range(indice + 1, reglas.ORDEN_DIFICULTADES.size()):
+		var candidata: String = reglas.ORDEN_DIFICULTADES[i]
+		if temas_por_dificultad.has(candidata):
+			return candidata
+	return ""
+
+
+func _game_over() -> void:
+	_cerrar_partida()
+	_mostrar_pantalla_fin("GAME OVER", "Te quedaste sin corazones", COLOR_INCORRECTA.lightened(0.35))
+
+
+func _victoria() -> void:
+	_cerrar_partida()
+
+	# La partida perfecta exige terminar sin fallos y todas las respuestas rapidas.
+	var perfecta := fallos_totales == 0 and lentas_totales == 0
+	if perfecta:
+		puntaje += reglas.BONUS_PARTIDA_PERFECTA
+	_refrescar_hud()
+	_mostrar_pantalla_fin(
+		"VICTORIA",
+		"Partida perfecta" if perfecta else "Superaste la aventura",
+		Color(0.55, 0.88, 0.62)
+	)
+
+
+func _cerrar_partida() -> void:
+	partida_terminada = true
+	cronometro_activo = false
+	for boton in botones:
+		boton.disabled = true
+
+
+## Cubre la escena con la pantalla de cierre. El resultado va aqui y no
+## en el enunciado, que es el sitio de las preguntas.
+func _mostrar_pantalla_fin(titulo: String, detalle: String, color: Color) -> void:
+	titulo_fin.text = titulo
+	titulo_fin.add_theme_color_override("font_color", color)
+	detalle_fin.text = detalle
+	pantalla_fin.modulate.a = 0.0
+	pantalla_fin.visible = true
+	create_tween().tween_property(pantalla_fin, "modulate:a", 1.0, 0.45)
+
+
+# --- Animaciones -----------------------------------------------------
 
 func _secuencia_ataque_heroe() -> void:
 	var destino := Vector2(
@@ -294,6 +538,8 @@ func _secuencia_ataque_enemigo() -> void:
 
 
 func _pintar_boton(indice: int, color: Color) -> void:
+	if indice < 0:
+		return
 	var estilo := StyleBoxFlat.new()
 	estilo.bg_color = color
 	estilo.border_width_left = 3

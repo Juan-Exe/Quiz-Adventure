@@ -10,6 +10,11 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/heroe/heroe_herido.png" id="8_heroe_herido"]
 [ext_resource type="Texture2D" path="res://assets/sprites/enemigo/enemigo_ataque.png" id="9_enemigo_ataque"]
 [ext_resource type="Texture2D" path="res://assets/sprites/enemigo/enemigo_herido.png" id="10_enemigo_herido"]
+[ext_resource type="Script" path="res://scripts/hud/corazones.gd" id="11_corazones"]
+[ext_resource type="Script" path="res://scripts/hud/progreso.gd" id="12_progreso"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fin"]
+bg_color = Color(0.0392, 0.0627, 0.0745, 0.88)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_enunciado"]
 bg_color = Color(0.2235, 0.2784, 0.2784, 0.8)
@@ -93,6 +98,118 @@ mouse_filter = 2
 texture = ExtResource("6_enemigo")
 expand_mode = 1
 stretch_mode = 5
+
+[node name="HUD" type="Control" parent="." unique_id=910030001]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Corazones" type="Control" parent="HUD" unique_id=910030003]
+layout_mode = 0
+offset_left = 78.0
+offset_top = 30.0
+offset_right = 190.0
+offset_bottom = 60.0
+mouse_filter = 2
+script = ExtResource("11_corazones")
+
+[node name="CentradorProgreso" type="CenterContainer" parent="HUD" unique_id=910030008]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 26.0
+offset_bottom = 72.0
+grow_horizontal = 2
+mouse_filter = 2
+
+[node name="Progreso" type="Control" parent="HUD/CentradorProgreso" unique_id=910030004]
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("12_progreso")
+
+[node name="Cronometro" type="Label" parent="HUD" unique_id=910030006]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -250.0
+offset_top = 26.0
+offset_right = -78.0
+offset_bottom = 86.0
+grow_horizontal = 0
+theme_override_colors/font_color = Color(0.95, 0.45, 0.3, 1)
+theme_override_font_sizes/font_size = 40
+text = "1:15"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Aviso" type="Label" parent="HUD" unique_id=910030007]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -500.0
+offset_top = 600.0
+offset_right = 500.0
+offset_bottom = 676.0
+grow_horizontal = 2
+theme_override_font_sizes/font_size = 46
+text = ""
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="PantallaFin" type="Panel" parent="." unique_id=910030020]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_fin")
+
+[node name="Titulo" type="Label" parent="PantallaFin" unique_id=910030021]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -700.0
+offset_top = -110.0
+offset_right = 700.0
+offset_bottom = 30.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_font_sizes/font_size = 110
+text = "GAME OVER"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Detalle" type="Label" parent="PantallaFin" unique_id=910030022]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -600.0
+offset_top = 44.0
+offset_right = 600.0
+offset_bottom = 104.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.78, 0.83, 0.85, 1)
+theme_override_font_sizes/font_size = 38
+text = ""
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="Respuestas" type="GridContainer" parent="." unique_id=704900027]
 layout_mode = 0

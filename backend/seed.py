@@ -1,45 +1,53 @@
-"""Carga preguntas base de ejemplo en la base de datos.
+"""Carga el banco de preguntas de razonamiento cuantitativo.
+
+El prototipo se circunscribe a la competencia de razonamiento
+cuantitativo de las pruebas Saber Pro, de modo que las preguntas se
+agrupan por tema matematico y por nivel de dificultad.
 
 Ejecutar una sola vez: python seed.py
 """
 
+import random
+
 from app.database import Base, SessionLocal, engine
 from app.models import Pregunta
 
+LETRAS = ["a", "b", "c", "d"]
+
 PREGUNTAS = [
-    # FACIL
-    ("videojuegos", "Cual es el personaje principal de Nintendo con gorra roja?", "Mario", "Sonic", "Link", "Crash", "a", "facil"),
-    ("videojuegos", "En que saga aparece Master Chief?", "Halo", "Call of Duty", "Gears of War", "Battlefield", "a", "facil"),
-    ("series", "Como se llama la ciudad de Los Simpson?", "Quahog", "Springfield", "Shelbyville", "South Park", "b", "facil"),
-    ("series", "Cuantos amigos forman el grupo principal de Friends?", "4", "5", "6", "7", "c", "facil"),
-    ("peliculas", "Quien dirigio Titanic?", "Steven Spielberg", "James Cameron", "Martin Scorsese", "Ridley Scott", "b", "facil"),
-    ("peliculas", "Como se llama la saga del joven mago interpretado por Daniel Radcliffe?", "Narnia", "Percy Jackson", "Animales Fantasticos", "Harry Potter", "d", "facil"),
-    ("cultura pop", "Cual es la identidad secreta de Clark Kent?", "Batman", "Iron Man", "Superman", "Flash", "c", "facil"),
-    ("cultura pop", "En Star Wars, de que color es el sable de luz de Luke en Una Nueva Esperanza?", "Rojo", "Verde", "Azul", "Morado", "c", "facil"),
-    ("musica", "Que banda tenia como vocalista a Freddie Mercury?", "Queen", "The Beatles", "U2", "Nirvana", "a", "facil"),
-    ("musica", "Quien es conocida por la cancion Like a Virgin?", "Madonna", "Shakira", "Adele", "Cher", "a", "facil"),
-    # INTERMEDIO
-    ("videojuegos", "Que compania creo The Legend of Zelda?", "Sega", "Nintendo", "Capcom", "Konami", "b", "intermedio"),
-    ("videojuegos", "Como se llama el protagonista de The Witcher 3?", "Geralt de Rivia", "Kratos", "Ezio Auditore", "Arthur Morgan", "a", "intermedio"),
-    ("series", "Cual es el alias de Walter White en Breaking Bad?", "Saul", "Capitan Cook", "Heisenberg", "Tuco", "c", "intermedio"),
-    ("series", "En que serie aparece el Trono de Hierro?", "Vikings", "The Witcher", "House of the Dragon", "Game of Thrones", "d", "intermedio"),
-    ("peliculas", "Que pelicula gano el Oscar a Mejor Pelicula en 2020?", "1917", "Parasite", "Joker", "Ford v Ferrari", "b", "intermedio"),
-    ("peliculas", "Que actor interpreta a Iron Man en el MCU?", "Chris Evans", "Mark Ruffalo", "Robert Downey Jr.", "Chris Hemsworth", "c", "intermedio"),
-    ("cultura pop", "Cual es el nombre real de Baby Yoda en The Mandalorian?", "Yaddle", "Grogu", "Ahsoka", "Moff", "b", "intermedio"),
-    ("cultura pop", "Cual es la ciudad principal de Batman?", "Metropolis", "Star City", "Gotham", "Central City", "c", "intermedio"),
-    ("musica", "Cual es el album mas vendido de Michael Jackson?", "Bad", "Dangerous", "Thriller", "Off the Wall", "c", "intermedio"),
-    ("musica", "De que pais es el duo Daft Punk?", "Alemania", "Francia", "Italia", "Reino Unido", "b", "intermedio"),
-    # DIFICIL
-    ("videojuegos", "Como se llama la IA antagonista de Portal?", "Cortana", "EDI", "GLaDOS", "Ava", "c", "dificil"),
-    ("videojuegos", "Como se llama el mundo principal de Elden Ring?", "The Lands Between", "Lordran", "Yharnam", "Midgar", "a", "dificil"),
-    ("series", "En Better Call Saul, cual es el apellido real de Jimmy?", "Goodman", "McGill", "Ehrmantraut", "Fring", "b", "dificil"),
-    ("series", "Como se llama el vendedor del monorriel en el episodio clasico de Los Simpson?", "Troy McClure", "Gil Gunderson", "Lyle Lanley", "Fat Tony", "c", "dificil"),
-    ("peliculas", "Quien dirigio Blade Runner 2049?", "Denis Villeneuve", "Christopher Nolan", "David Fincher", "Guillermo del Toro", "a", "dificil"),
-    ("peliculas", "Que pelicula de Nolan (2000) gira alrededor de la perdida de memoria?", "Insomnia", "Following", "Memento", "Tenet", "c", "dificil"),
-    ("cultura pop", "Que significa la sigla TVA en Loki?", "Time Variation Agency", "Time Variance Authority", "Temporal Vision Archive", "Time Void Alliance", "b", "dificil"),
-    ("cultura pop", "Como se llama el martillo de Thor en Marvel?", "Stormbreaker", "Excalibur", "Leviatan", "Mjolnir", "d", "dificil"),
-    ("musica", "Que banda publico el album OK Computer?", "Muse", "Radiohead", "Coldplay", "Blur", "b", "dificil"),
-    ("musica", "Quien compuso Las Cuatro Estaciones?", "Mozart", "Bach", "Vivaldi", "Beethoven", "c", "dificil"),
+    # ---------------- FACIL (preguntas 1-5) ----------------
+    ("aritmetica", "Cuanto es el 20% de 250?", "50", "45", "60", "25", "a", "facil"),
+    ("aritmetica", "Si un producto cuesta $18.000 y pago con $20.000, cuanto recibo de vuelto?", "$2.000", "$1.800", "$2.200", "$3.000", "a", "facil"),
+    ("aritmetica", "Cual es el resultado de 144 dividido entre 12?", "12", "14", "11", "16", "a", "facil"),
+    ("proporcionalidad", "Si 2 lapices cuestan $3.000, cuanto cuestan 6 lapices?", "$9.000", "$6.000", "$12.000", "$7.500", "a", "facil"),
+    ("proporcionalidad", "Una receta para 4 personas lleva 2 tazas de arroz. Cuantas tazas se necesitan para 8 personas?", "4", "3", "6", "8", "a", "facil"),
+    ("geometria", "Cual es el area de un rectangulo de 8 cm de base y 5 cm de altura?", "40 cm2", "26 cm2", "13 cm2", "45 cm2", "a", "facil"),
+    ("geometria", "Cual es el perimetro de un cuadrado de lado 7 cm?", "28 cm", "49 cm", "14 cm", "21 cm", "a", "facil"),
+    ("estadistica", "Cual es el promedio de los numeros 4, 8 y 12?", "8", "6", "10", "12", "a", "facil"),
+    ("estadistica", "En el conjunto 3, 7, 7, 9, 10, cual es la moda?", "7", "9", "3", "10", "a", "facil"),
+    ("algebra", "Si x + 5 = 12, cuanto vale x?", "7", "17", "5", "6", "a", "facil"),
+    # ---------------- INTERMEDIO (preguntas 6-10) ----------------
+    ("aritmetica", "Un articulo de $60.000 tiene un descuento del 15%. Cual es el precio final?", "$51.000", "$54.000", "$45.000", "$57.000", "a", "intermedio"),
+    ("aritmetica", "Cuanto es tres quintos de 200?", "120", "100", "140", "60", "a", "intermedio"),
+    ("proporcionalidad", "Un auto recorre 240 km con 20 litros. Cuantos litros necesita para 360 km?", "30", "25", "36", "28", "a", "intermedio"),
+    ("proporcionalidad", "Si 4 obreros levantan un muro en 9 dias, cuantos dias tardan 6 obreros al mismo ritmo?", "6", "7", "5", "8", "a", "intermedio"),
+    ("geometria", "Cual es el area de un triangulo de base 12 cm y altura 7 cm?", "42 cm2", "84 cm2", "19 cm2", "36 cm2", "a", "intermedio"),
+    ("geometria", "Un circulo tiene radio 10 cm. Cual es su area aproximada usando pi = 3.14?", "314 cm2", "62.8 cm2", "100 cm2", "157 cm2", "a", "intermedio"),
+    ("estadistica", "En una encuesta a 80 personas, 60 prefieren el producto A. Que porcentaje representa?", "75%", "70%", "80%", "60%", "a", "intermedio"),
+    ("estadistica", "La mediana del conjunto 2, 5, 8, 11, 14 es:", "8", "5", "11", "7", "a", "intermedio"),
+    ("algebra", "Si 3x - 6 = 18, cuanto vale x?", "8", "6", "4", "12", "a", "intermedio"),
+    ("algebra", "Cual es el valor de 2(x + 3) cuando x = 5?", "16", "13", "10", "18", "a", "intermedio"),
+    # ---------------- DIFICIL (preguntas 11-15) ----------------
+    ("aritmetica", "Un precio sube 20% y luego baja 20%. Respecto al original, el precio final es:", "4% menor", "igual", "4% mayor", "20% menor", "a", "dificil"),
+    ("aritmetica", "Si el 30% de un numero es 72, cuanto es el 45% de ese numero?", "108", "96", "120", "90", "a", "dificil"),
+    ("proporcionalidad", "Tres maquinas producen 180 piezas en 6 horas. Cuantas piezas producen 5 maquinas en 4 horas?", "200", "180", "240", "150", "a", "dificil"),
+    ("proporcionalidad", "Una mezcla tiene agua y alcohol en razon 3:2. En 40 litros de mezcla, cuantos litros son de alcohol?", "16", "24", "20", "15", "a", "dificil"),
+    ("geometria", "Si el lado de un cuadrado se triplica, su area se multiplica por:", "9", "3", "6", "12", "a", "dificil"),
+    ("geometria", "Un cilindro tiene radio 3 cm y altura 10 cm. Cual es su volumen con pi = 3.14?", "282.6 cm3", "94.2 cm3", "188.4 cm3", "90 cm3", "a", "dificil"),
+    ("estadistica", "La media de 6 numeros es 20. Si se agrega un septimo numero y la media sube a 22, cual es ese numero?", "34", "28", "24", "42", "a", "dificil"),
+    ("estadistica", "En una urna hay 5 bolas rojas y 3 azules. Cual es la probabilidad de sacar una azul?", "3/8", "5/8", "1/3", "3/5", "a", "dificil"),
+    ("algebra", "Si 2x + 3y = 24 y x = 3y, cuanto vale y?", "8/3", "3", "4", "2", "a", "dificil"),
+    ("algebra", "Cual es la solucion de x al cuadrado menos 9 igual a 0, con x positivo?", "3", "9", "81", "4.5", "a", "dificil"),
 ]
 
 
@@ -47,20 +55,44 @@ def main():
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
-        if db.query(Pregunta).count() > 0:
-            print("Ya hay preguntas cargadas, no se vuelve a sembrar.")
+        # Solo se comprueban los bloques que siembra este script, para
+        # no confundirlos con los de Master que carga seed_master.py.
+        niveles = {d for _, _, _, _, _, _, _, d in PREGUNTAS}
+        ya_hay = (
+            db.query(Pregunta).filter(Pregunta.dificultad.in_(niveles)).count()
+        )
+        if ya_hay > 0:
+            print(f"Ya hay {ya_hay} preguntas en {sorted(niveles)}, no se siembra.")
             return
 
+        # Las preguntas se redactan con la respuesta correcta en la
+        # primera posicion por comodidad, asi que al insertarlas se
+        # barajan las opciones. Sin esto la correcta seria siempre la A
+        # y el jugador acertaria sin leer. La semilla es fija para que
+        # el banco sea reproducible entre ejecuciones.
+        rng = random.Random(20261008)
         for tema, enunciado, a, b, c, d, correcta, dificultad in PREGUNTAS:
+            opciones = dict(zip(LETRAS, [a, b, c, d]))
+            texto_correcto = opciones[correcta]
+            distractores = [opciones[l] for l in LETRAS if l != correcta]
+            rng.shuffle(distractores)
+
+            destino = rng.choice(LETRAS)
+            resto = iter(distractores)
+            final = {
+                l: (texto_correcto if l == destino else next(resto))
+                for l in LETRAS
+            }
+
             db.add(
                 Pregunta(
                     tema=tema,
                     enunciado=enunciado,
-                    respuesta_a=a,
-                    respuesta_b=b,
-                    respuesta_c=c,
-                    respuesta_d=d,
-                    correcta=correcta,
+                    respuesta_a=final["a"],
+                    respuesta_b=final["b"],
+                    respuesta_c=final["c"],
+                    respuesta_d=final["d"],
+                    correcta=destino,
                     dificultad=dificultad,
                 )
             )
