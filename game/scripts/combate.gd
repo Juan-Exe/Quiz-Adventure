@@ -16,6 +16,20 @@ const DURACION_IMPACTO := 0.5
 const DESENFOQUE_POR_VELOCIDAD := 0.0065
 const DESENFOQUE_MAXIMO := 0.075
 
+## Encuadre cinematografico del ataque, al estilo de Darkest Dungeon:
+## la escena se acerca al combatiente que golpea, el HUD se retira y
+## unas bandas oscuras cierran arriba y abajo.
+##
+## El acercamiento es corto y con salida rapida, porque la queja mas
+## repetida sobre ese juego es que un zoom en cada accion acaba
+## cansando. Aqui se mantiene moderado y las respuestas siguen
+## visibles, de modo que no interrumpe la lectura.
+const ZOOM_ATAQUE := 1.12
+const ZOOM_ENTRADA := 0.14
+const ZOOM_SALIDA := 0.26
+## Cuanto se desplaza el encuadre hacia el atacante, en pixeles.
+const ENCUADRE_DESPLAZAMIENTO := 70.0
+
 const HEROE_IDLE := preload("res://assets/sprites/heroe/heroe_idle.png")
 const HEROE_ATAQUE := preload("res://assets/sprites/heroe/heroe_ataque.png")
 const HEROE_HERIDO := preload("res://assets/sprites/heroe/heroe_herido.png")
@@ -48,6 +62,8 @@ const Reglas := preload("res://scripts/reglas.gd")
 @onready var indicador_progreso: Control = $HUD/CentradorProgreso/Progreso
 @onready var label_cronometro: Label = $HUD/Cronometro
 @onready var label_aviso: Label = $HUD/Aviso
+@onready var hud: Control = $HUD
+@onready var cinematica: Control = $Cinematica
 @onready var pantalla_fin: Panel = $PantallaFin
 @onready var titulo_fin: Label = $PantallaFin/Titulo
 @onready var detalle_fin: Label = $PantallaFin/Detalle
@@ -512,6 +528,46 @@ func _mostrar_pantalla_fin(titulo: String, detalle: String, color: Color) -> voi
 	create_tween().tween_property(pantalla_fin, "modulate:a", 1.0, 0.45)
 
 
+# --- Encuadre cinematografico ----------------------------------------
+
+## Cierra el plano sobre quien ataca: acerca la escena, la desplaza
+## hacia el y retira el HUD tras las bandas oscuras.
+##
+## La raiz es un Control y no hay camara, asi que el acercamiento se
+## consigue escalando la propia escena desde el punto donde ocurre el
+## golpe. El pivote se fija en el atacante para que el zoom no arrastre
+## la accion fuera de pantalla.
+func _entrar_en_plano(hacia_el_heroe: bool) -> void:
+	# El escalado parte del centro: con el pivote sobre el atacante la
+	# escena se despega del borde opuesto y asoma el fondo de la
+	# ventana. El encuadre se lleva hacia el atacante con un
+	# desplazamiento aparte, acotado por el margen que deja el zoom.
+	pivot_offset = size * 0.5
+
+	var margen := (ZOOM_ATAQUE - 1.0) * size.x * 0.5
+	var desvio := minf(ENCUADRE_DESPLAZAMIENTO, margen) \
+		* (1.0 if hacia_el_heroe else -1.0)
+
+	var tween := create_tween()
+	tween.set_parallel(true)
+	tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(self, "scale", Vector2.ONE * ZOOM_ATAQUE, ZOOM_ENTRADA)
+	tween.tween_property(self, "position:x", desvio, ZOOM_ENTRADA)
+	tween.tween_property(cinematica, "modulate:a", 1.0, ZOOM_ENTRADA)
+	tween.tween_property(hud, "modulate:a", 0.0, ZOOM_ENTRADA * 0.8)
+
+
+## Devuelve la escena a su encuadre normal.
+func _salir_de_plano() -> void:
+	var tween := create_tween()
+	tween.set_parallel(true)
+	tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(self, "scale", Vector2.ONE, ZOOM_SALIDA)
+	tween.tween_property(self, "position:x", 0.0, ZOOM_SALIDA)
+	tween.tween_property(cinematica, "modulate:a", 0.0, ZOOM_SALIDA)
+	tween.tween_property(hud, "modulate:a", 1.0, ZOOM_SALIDA)
+
+
 # --- Animaciones -----------------------------------------------------
 
 ## Difumina a cada combatiente segun lo rapido que se este moviendo.
@@ -548,6 +604,8 @@ func _secuencia_ataque_heroe() -> void:
 		enemigo_posicion_original.x - heroe.size.x * 0.6, heroe_posicion_original.y
 	)
 
+	_entrar_en_plano(true)
+
 	var tween := create_tween()
 	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(heroe, "position", destino, DURACION_EMBESTIDA)
@@ -562,6 +620,7 @@ func _secuencia_ataque_heroe() -> void:
 	# si el personaje caminara de espaldas golpeando.
 	heroe.texture = HEROE_IDLE
 	enemigo.texture = ENEMIGO_IDLE
+	_salir_de_plano()
 
 	var tween_vuelta := create_tween()
 	tween_vuelta.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -573,6 +632,8 @@ func _secuencia_ataque_enemigo() -> void:
 	var destino := Vector2(
 		heroe_posicion_original.x + heroe.size.x * 0.6, enemigo_posicion_original.y
 	)
+
+	_entrar_en_plano(false)
 
 	var tween := create_tween()
 	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -586,6 +647,7 @@ func _secuencia_ataque_enemigo() -> void:
 	# Igual que en el ataque del heroe: reposo antes de retroceder.
 	enemigo.texture = ENEMIGO_IDLE
 	heroe.texture = HEROE_IDLE
+	_salir_de_plano()
 
 	var tween_vuelta := create_tween()
 	tween_vuelta.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)

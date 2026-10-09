@@ -13,6 +13,20 @@
 [ext_resource type="Script" path="res://scripts/hud/corazones.gd" id="11_corazones"]
 [ext_resource type="Script" path="res://scripts/hud/progreso.gd" id="12_progreso"]
 
+[sub_resource type="Gradient" id="Gradient_barra"]
+offsets = PackedFloat32Array(0, 0.55, 1)
+colors = PackedColorArray(0, 0, 0, 1, 0, 0, 0, 0.78, 0, 0, 0, 0)
+
+[sub_resource type="GradientTexture2D" id="GradTex_superior"]
+gradient = SubResource("Gradient_barra")
+fill_from = Vector2(0, 0)
+fill_to = Vector2(0, 1)
+
+[sub_resource type="GradientTexture2D" id="GradTex_inferior"]
+gradient = SubResource("Gradient_barra")
+fill_from = Vector2(0, 1)
+fill_to = Vector2(0, 0)
+
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fin"]
 bg_color = Color(0.0392, 0.0627, 0.0745, 0.88)
 
@@ -98,6 +112,39 @@ mouse_filter = 2
 texture = ExtResource("6_enemigo")
 expand_mode = 1
 stretch_mode = 5
+
+[node name="Cinematica" type="Control" parent="." unique_id=910030030]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="BarraSuperior" type="TextureRect" parent="Cinematica" unique_id=910030031]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 280.0
+grow_horizontal = 2
+mouse_filter = 2
+texture = SubResource("GradTex_superior")
+expand_mode = 1
+
+[node name="BarraInferior" type="TextureRect" parent="Cinematica" unique_id=910030032]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -280.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+texture = SubResource("GradTex_inferior")
+expand_mode = 1
 
 [node name="HUD" type="Control" parent="." unique_id=910030001]
 layout_mode = 1
