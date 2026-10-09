@@ -113,39 +113,6 @@ texture = ExtResource("6_enemigo")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Cinematica" type="Control" parent="." unique_id=910030030]
-modulate = Color(1, 1, 1, 0)
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-
-[node name="BarraSuperior" type="TextureRect" parent="Cinematica" unique_id=910030031]
-layout_mode = 1
-anchors_preset = 10
-anchor_right = 1.0
-offset_bottom = 280.0
-grow_horizontal = 2
-mouse_filter = 2
-texture = SubResource("GradTex_superior")
-expand_mode = 1
-
-[node name="BarraInferior" type="TextureRect" parent="Cinematica" unique_id=910030032]
-layout_mode = 1
-anchors_preset = 12
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_top = -280.0
-grow_horizontal = 2
-grow_vertical = 0
-mouse_filter = 2
-texture = SubResource("GradTex_inferior")
-expand_mode = 1
-
 [node name="HUD" type="Control" parent="." unique_id=910030001]
 layout_mode = 1
 anchors_preset = 15
@@ -211,6 +178,81 @@ text = ""
 horizontal_alignment = 1
 vertical_alignment = 1
 
+[node name="Respuestas" type="GridContainer" parent="." unique_id=704900027]
+layout_mode = 0
+offset_left = 328.0
+offset_top = 775.0
+offset_right = 1606.0
+offset_bottom = 954.0
+theme_override_constants/h_separation = 34
+theme_override_constants/v_separation = 32
+columns = 2
+
+[node name="Respuesta1" type="Button" parent="Respuestas" unique_id=2070264750]
+custom_minimum_size = Vector2(621, 73)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 35
+text = "RESPUESTA 1"
+
+[node name="Respuesta2" type="Button" parent="Respuestas" unique_id=2054156792]
+custom_minimum_size = Vector2(621, 73)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 35
+text = "RESPUESTA 2"
+
+[node name="Respuesta3" type="Button" parent="Respuestas" unique_id=549877357]
+custom_minimum_size = Vector2(621, 73)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 35
+text = "RESPUESTA 3"
+
+[node name="Respuesta4" type="Button" parent="Respuestas" unique_id=1601084832]
+custom_minimum_size = Vector2(621, 73)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 35
+text = "RESPUESTA 4"
+
+[node name="Cinematica" type="Control" parent="." unique_id=910030030]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="BarraSuperior" type="TextureRect" parent="Cinematica" unique_id=910030031]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 280.0
+grow_horizontal = 2
+mouse_filter = 2
+texture = SubResource("GradTex_superior")
+expand_mode = 1
+
+[node name="BarraInferior" type="TextureRect" parent="Cinematica" unique_id=910030032]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -280.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+texture = SubResource("GradTex_inferior")
+expand_mode = 1
+
 [node name="PantallaFin" type="Panel" parent="." unique_id=910030020]
 visible = false
 layout_mode = 1
@@ -258,44 +300,3 @@ text = ""
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="Respuestas" type="GridContainer" parent="." unique_id=704900027]
-layout_mode = 0
-offset_left = 328.0
-offset_top = 775.0
-offset_right = 1606.0
-offset_bottom = 954.0
-theme_override_constants/h_separation = 34
-theme_override_constants/v_separation = 32
-columns = 2
-
-[node name="Respuesta1" type="Button" parent="Respuestas" unique_id=2070264750]
-custom_minimum_size = Vector2(621, 73)
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-theme_override_font_sizes/font_size = 35
-text = "RESPUESTA 1"
-
-[node name="Respuesta2" type="Button" parent="Respuestas" unique_id=2054156792]
-custom_minimum_size = Vector2(621, 73)
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-theme_override_font_sizes/font_size = 35
-text = "RESPUESTA 2"
-
-[node name="Respuesta3" type="Button" parent="Respuestas" unique_id=549877357]
-custom_minimum_size = Vector2(621, 73)
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-theme_override_font_sizes/font_size = 35
-text = "RESPUESTA 3"
-
-[node name="Respuesta4" type="Button" parent="Respuestas" unique_id=1601084832]
-custom_minimum_size = Vector2(621, 73)
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-theme_override_font_sizes/font_size = 35
-text = "RESPUESTA 4"

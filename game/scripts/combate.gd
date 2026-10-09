@@ -24,11 +24,16 @@ const DESENFOQUE_MAXIMO := 0.075
 ## repetida sobre ese juego es que un zoom en cada accion acaba
 ## cansando. Aqui se mantiene moderado y las respuestas siguen
 ## visibles, de modo que no interrumpe la lectura.
-const ZOOM_ATAQUE := 1.12
-const ZOOM_ENTRADA := 0.14
-const ZOOM_SALIDA := 0.26
-## Cuanto se desplaza el encuadre hacia el atacante, en pixeles.
-const ENCUADRE_DESPLAZAMIENTO := 70.0
+const ZOOM_ATAQUE := 1.38
+const ZOOM_ENTRADA := 0.16
+const ZOOM_SALIDA := 0.28
+## Parte del ancho que debe ocupar la zona del choque. Por debajo de
+## esto el plano no cierra lo suficiente y la escena sigue leyendose
+## como un plano general.
+const ENCUADRE_OCUPACION := 0.85
+## Pausa para leer que respuesta era la correcta antes de que el plano
+## cerrado oculte los botones.
+const SEGUNDOS_LEER_RESPUESTA := 0.65
 
 const HEROE_IDLE := preload("res://assets/sprites/heroe/heroe_idle.png")
 const HEROE_ATAQUE := preload("res://assets/sprites/heroe/heroe_ataque.png")
@@ -395,11 +400,15 @@ func _procesar_resultado(json: Dictionary) -> void:
 	if correcta:
 		_pintar_boton(indice_elegido_actual, COLOR_CORRECTA)
 		_registrar_acierto()
+		# El plano se cierra sobre el combate y oculta los botones, asi
+		# que antes se deja ver un instante cual era la respuesta buena.
+		await get_tree().create_timer(SEGUNDOS_LEER_RESPUESTA).timeout
 		await _secuencia_ataque_heroe()
 	else:
 		_pintar_boton(indice_elegido_actual, COLOR_INCORRECTA)
 		_pintar_boton(indice_correcto, COLOR_CORRECTA)
 		_registrar_fallo()
+		await get_tree().create_timer(SEGUNDOS_LEER_RESPUESTA).timeout
 		await _secuencia_ataque_enemigo()
 
 	_avanzar_tras_respuesta()
@@ -540,13 +549,22 @@ func _mostrar_pantalla_fin(titulo: String, detalle: String, color: Color) -> voi
 func _entrar_en_plano(hacia_el_heroe: bool) -> void:
 	# El escalado parte del centro: con el pivote sobre el atacante la
 	# escena se despega del borde opuesto y asoma el fondo de la
-	# ventana. El encuadre se lleva hacia el atacante con un
+	# ventana. El encuadre se lleva luego al punto del choque con un
 	# desplazamiento aparte, acotado por el margen que deja el zoom.
 	pivot_offset = size * 0.5
 
+	# El plano no se centra en el atacante sino donde se encuentran los
+	# dos: ahi es donde ocurre el golpe, y asi ninguno queda fuera.
+	var centro_choque: float
+	if hacia_el_heroe:
+		var llegada := enemigo_posicion_original.x - heroe.size.x * 0.6
+		centro_choque = (llegada + enemigo_posicion_original.x + enemigo.size.x) * 0.5
+	else:
+		var llegada := heroe_posicion_original.x + heroe.size.x * 0.6
+		centro_choque = (heroe_posicion_original.x + llegada + enemigo.size.x) * 0.5
+
 	var margen := (ZOOM_ATAQUE - 1.0) * size.x * 0.5
-	var desvio := minf(ENCUADRE_DESPLAZAMIENTO, margen) \
-		* (1.0 if hacia_el_heroe else -1.0)
+	var desvio := clampf((size.x * 0.5 - centro_choque) * ZOOM_ATAQUE, -margen, margen)
 
 	var tween := create_tween()
 	tween.set_parallel(true)
@@ -554,7 +572,11 @@ func _entrar_en_plano(hacia_el_heroe: bool) -> void:
 	tween.tween_property(self, "scale", Vector2.ONE * ZOOM_ATAQUE, ZOOM_ENTRADA)
 	tween.tween_property(self, "position:x", desvio, ZOOM_ENTRADA)
 	tween.tween_property(cinematica, "modulate:a", 1.0, ZOOM_ENTRADA)
+	# Con el plano cerrado la interfaz queda recortada por los bordes,
+	# asi que se retira entera y la pantalla se reserva al combate.
 	tween.tween_property(hud, "modulate:a", 0.0, ZOOM_ENTRADA * 0.8)
+	tween.tween_property(enunciado_label, "modulate:a", 0.0, ZOOM_ENTRADA * 0.8)
+	tween.tween_property(respuestas_grid, "modulate:a", 0.0, ZOOM_ENTRADA * 0.8)
 
 
 ## Devuelve la escena a su encuadre normal.
@@ -566,6 +588,8 @@ func _salir_de_plano() -> void:
 	tween.tween_property(self, "position:x", 0.0, ZOOM_SALIDA)
 	tween.tween_property(cinematica, "modulate:a", 0.0, ZOOM_SALIDA)
 	tween.tween_property(hud, "modulate:a", 1.0, ZOOM_SALIDA)
+	tween.tween_property(enunciado_label, "modulate:a", 1.0, ZOOM_SALIDA)
+	tween.tween_property(respuestas_grid, "modulate:a", 1.0, ZOOM_SALIDA)
 
 
 # --- Animaciones -----------------------------------------------------
