@@ -7,17 +7,17 @@ extends Control
 ## y del alto. Reproduce el contorno original con un margen inferior
 ## al 0.5 % del ancho.
 ##
-## El corazon se dibuja entero en tono atenuado y encima se repintan en
-## rojo pleno los cuadrados que siguen intactos. La silueta nunca se
-## rompe ni se parte por la mitad: lo que cambia es que piezas quedan
-## encendidas, igual que en los archivos "Perdida de corazon *.png".
+## La vida se cuenta en CUADROS, no en corazones: cada corazon esta
+## hecho de tres cuadrados girados, de modo que tres corazones suman
+## nueve cuadros. Un fallo apaga tantos cuadros como marque su
+## dificultad y se consumen de derecha a izquierda, igual que en los
+## archivos "Perdida de corazon *.png":
+##   1 cuadro  (facil)   se apaga el lobulo derecho
+##   2 cuadros (media)   se apaga tambien el cuerpo
+##   3 cuadros (dificil) el corazon entero
 ##
-## Para eso el corazon se construye con tres cuadrados girados, y el
-## dano apaga uno cada vez:
-##   -0.25 (facil)   se apaga el lobulo derecho
-##   -0.50 (media)   se apaga tambien el cuerpo
-##   -0.75           resiste solo el lobulo izquierdo
-##   -1.00           el corazon desaparece
+## El corazon nunca se parte por la mitad ni pierde su contorno: lo
+## que cambia es cuales de sus tres cuadrados siguen encendidos.
 
 const COLOR_LLENO := Color("#C52424")
 ## El cuadro perdido es un gris azulado opaco, no el mismo rojo
@@ -33,6 +33,10 @@ const ANCHO := 30.0
 const RAZON_ALTO := 0.837
 ## En el diseno los corazones casi se tocan: 22 px sobre 958 de ancho.
 const RAZON_HUECO := 0.023
+## Altura de la linea de hombros, el punto mas ancho del corazon.
+const RAZON_HOMBROS := 0.397
+
+const CUADROS_POR_CORAZON := 3
 
 ## Contorno en fracciones (x del ancho, y del alto), en orden horario
 ## desde la cima del lobulo izquierdo.
@@ -45,18 +49,16 @@ const PERFIL: Array[Vector2] = [
 	Vector2(0.001, 0.397),  # hombro izquierdo
 ]
 
-## Altura de la linea de hombros, el punto mas ancho del corazon.
-const RAZON_HOMBROS := 0.397
-
 ## Exportados para ver y ajustar el indicador desde el editor; en
 ## ejecucion los sobrescribe configurar() con el estado real.
 @export var corazones_maximos: int = 3:
 	set(valor):
 		corazones_maximos = valor
 		_actualizar_tamano()
-@export var vida: float = 3.0:
+## Cuadros de vida restantes, de 0 a corazones_maximos * 3.
+@export var cuadros: int = 9:
 	set(valor):
-		vida = valor
+		cuadros = maxi(valor, 0)
 		queue_redraw()
 
 
@@ -64,13 +66,13 @@ func _ready() -> void:
 	_actualizar_tamano()
 
 
-func configurar(maximos: int, vida_actual: float) -> void:
+func configurar(maximos: int, cuadros_actuales: int) -> void:
 	corazones_maximos = maximos
-	vida = vida_actual
+	cuadros = cuadros_actuales
 
 
-func actualizar(vida_actual: float) -> void:
-	vida = vida_actual
+func actualizar(cuadros_actuales: int) -> void:
+	cuadros = cuadros_actuales
 
 
 func _actualizar_tamano() -> void:
@@ -84,60 +86,56 @@ func _actualizar_tamano() -> void:
 func _draw() -> void:
 	var paso := ANCHO + ANCHO * RAZON_HUECO
 	for i in corazones_maximos:
-		# Porcion de este corazon que sigue viva, de 0.0 a 1.0.
-		var porcion := clampf(vida - float(i), 0.0, 1.0)
-		if porcion <= 0.0:
+		# Cuadros vivos de este corazon, de 0 a 3. El ultimo corazon de
+		# la fila es el primero en vaciarse.
+		var vivos := clampi(
+			cuadros - i * CUADROS_POR_CORAZON, 0, CUADROS_POR_CORAZON
+		)
+		if vivos <= 0:
 			continue
-		_dibujar_corazon(Vector2(i * paso, 0.0), porcion)
+		_dibujar_corazon(Vector2(i * paso, 0.0), vivos)
 
 
-func _dibujar_corazon(origen: Vector2, porcion: float) -> void:
+func _dibujar_corazon(origen: Vector2, vivos: int) -> void:
 	var silueta := _silueta(origen)
 
-	# El corazon conserva siempre su silueta completa: el dano no borra
-	# partes, solo atenua uno o dos de los tres cuadrados. Asi aparece
-	# en los archivos "Perdida de corazon *.png".
-	draw_colored_polygon(silueta, COLOR_LLENO if porcion >= 1.0 else COLOR_HERIDO)
-	if porcion >= 1.0:
+	# El contorno se dibuja siempre completo y encima se apagan los
+	# cuadros perdidos. Pintar al reves, repintando en rojo lo que
+	# sigue vivo, no servia: las piezas se solapan entre si y el cuerpo
+	# volvia a cubrir el lobulo que acababa de caer.
+	draw_colored_polygon(silueta, COLOR_LLENO)
+	if vivos >= CUADROS_POR_CORAZON:
 		return
 
-	# El dano apaga cuadrados enteros, que es para lo que el corazon se
-	# construyo con tres piezas. Segun los archivos de diseno:
-	#   -0.25 (facil)   se apaga el lobulo derecho
-	#   -0.50 (media)   se apaga tambien el cuerpo
-	#   -0.75           queda solo el lobulo izquierdo
-	# El corazon nunca se parte por la mitad: cambia que cuadros siguen
-	# encendidos.
 	var y_hombros := origen.y + ANCHO * RAZON_ALTO * RAZON_HOMBROS
-	var lobulo_izq := _rombo(Vector2(origen.x + ANCHO * 0.332, y_hombros), ANCHO * 0.664)
-	var lobulo_der := _rombo(Vector2(origen.x + ANCHO * 0.667, y_hombros), ANCHO * 0.664)
-	var cuerpo := _rombo(Vector2(origen.x + ANCHO * 0.5, y_hombros), ANCHO * 0.998)
+	var alto := ANCHO * RAZON_ALTO
 
-	# El corazon se vacia en cuartos, porque el dano del juego llega en
-	# 0.25, 0.5, 0.75 y 1.0 y asi cada fallo cae en un limite exacto.
-	# Con tercios, el paso de 0.5 a 0.0 en facil no mostraba estado
-	# intermedio y el fallo parecia no descontar.
-	var cuartos := int(round(porcion * 4.0))
-	var encendidas: Array = []
-	match cuartos:
-		3:
-			# Tres cuartos: se apaga la punta superior del lobulo
-			# derecho. El cuerpo sigue encendido entero, de modo que la
-			# figura conserva su forma de corazon.
-			encendidas = [cuerpo, lobulo_izq]
-			encendidas = _bajo_hombros(encendidas, origen, y_hombros)
-			encendidas.append(lobulo_izq)
+	# Los cuadros caen de derecha a izquierda. Cada perdida se apaga
+	# como una banda vertical, de modo que el corte sigue el eje de la
+	# V y el corazon no pierde su forma.
+	var apagado_desde := ANCHO
+	match vivos:
 		2:
-			# Media: se apaga toda la mitad derecha y resiste la
-			# izquierda, lobulo y cuerpo incluidos.
-			encendidas = _mitad_izquierda([cuerpo, lobulo_izq], origen)
+			# Cae el lobulo derecho: se apaga la mitad derecha por
+			# encima de los hombros, donde vive ese cuadro.
+			var zona := _rectangulo(Rect2(
+				origen.x + ANCHO * 0.5, origen.y,
+				ANCHO * 0.5, y_hombros - origen.y
+			))
+			for trozo in Geometry2D.intersect_polygons(zona, silueta):
+				draw_colored_polygon(trozo, COLOR_HERIDO)
+			return
 		1:
-			# Un cuarto: solo queda el lobulo izquierdo.
-			encendidas = [lobulo_izq]
+			# Cae tambien el cuerpo: resiste solo la mitad izquierda.
+			apagado_desde = ANCHO * 0.5
+		0:
+			apagado_desde = 0.0
 
-	for pieza in encendidas:
-		for trozo in Geometry2D.intersect_polygons(pieza, silueta):
-			draw_colored_polygon(trozo, COLOR_LLENO)
+	var resto := _rectangulo(Rect2(
+		origen.x + apagado_desde, origen.y, ANCHO - apagado_desde, alto
+	))
+	for trozo in Geometry2D.intersect_polygons(resto, silueta):
+		draw_colored_polygon(trozo, COLOR_HERIDO)
 
 
 func _silueta(origen: Vector2) -> PackedVector2Array:
@@ -146,34 +144,6 @@ func _silueta(origen: Vector2) -> PackedVector2Array:
 	for p in PERFIL:
 		puntos.append(origen + Vector2(p.x * ANCHO, p.y * alto))
 	return puntos
-
-
-## Recorta unas piezas a la zona que queda por debajo de los hombros.
-## Sirve para el primer cuarto de dano: se apaga solo la punta superior
-## derecha y el resto del corazon mantiene su contorno.
-func _bajo_hombros(piezas: Array, origen: Vector2, y_hombros: float) -> Array:
-	var alto := ANCHO * RAZON_ALTO
-	var zona := _rectangulo(
-		Rect2(origen.x, y_hombros, ANCHO, origen.y + alto - y_hombros)
-	)
-	var salida: Array = []
-	for pieza in piezas:
-		for trozo in Geometry2D.intersect_polygons(pieza, zona):
-			salida.append(trozo)
-	return salida
-
-
-## Recorta unas piezas a la mitad izquierda del corazon, para el estado
-## de media vida: el corte cae sobre el eje de la V, asi que la figura
-## sigue leyendose como un corazon mordido y no como un trozo suelto.
-func _mitad_izquierda(piezas: Array, origen: Vector2) -> Array:
-	var alto := ANCHO * RAZON_ALTO
-	var mitad := _rectangulo(Rect2(origen.x, origen.y, ANCHO * 0.5, alto))
-	var salida: Array = []
-	for pieza in piezas:
-		for trozo in Geometry2D.intersect_polygons(pieza, mitad):
-			salida.append(trozo)
-	return salida
 
 
 func _rectangulo(r: Rect2) -> PackedVector2Array:

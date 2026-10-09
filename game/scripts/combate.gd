@@ -85,7 +85,9 @@ var dificultades_consultadas: int = 0
 
 # Estado de la partida
 var puntaje: int = 0
-var corazones: float = 0.0
+## Vida en cuadros: cada corazon son tres, asi que la partida
+## arranca con nueve. Un fallo apaga los que marque su dificultad.
+var cuadros_vida: int = 0
 var aciertos_en_bloque: int = 0
 var fallos_en_bloque: int = 0
 var fallos_totales: int = 0
@@ -103,7 +105,7 @@ var cronometro_activo: bool = false
 
 func _ready() -> void:
 	reglas = Reglas.new()
-	corazones = reglas.CORAZONES_INICIALES
+	cuadros_vida = reglas.cuadros_iniciales()
 	heroe_posicion_original = heroe.position
 	enemigo_posicion_original = enemigo.position
 	for combatiente in [heroe, enemigo]:
@@ -116,7 +118,7 @@ func _ready() -> void:
 		botones[i].pressed.connect(_on_respuesta_pressed.bind(i))
 		botones[i].mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	indicador_corazones.configurar(
-		int(reglas.CORAZONES_INICIALES), corazones
+		int(reglas.CORAZONES_INICIALES), cuadros_vida
 	)
 	indicador_progreso.configurar(
 		reglas.ORDEN_DIFICULTADES, reglas.PREGUNTAS_POR_BLOQUE
@@ -145,7 +147,7 @@ func _unhandled_input(event: InputEvent) -> void:
 # --- HUD -------------------------------------------------------------
 
 func _refrescar_hud() -> void:
-	indicador_corazones.actualizar(corazones)
+	indicador_corazones.actualizar(cuadros_vida)
 	_refrescar_cronometro()
 
 
@@ -409,7 +411,7 @@ func _registrar_acierto() -> void:
 
 func _registrar_fallo() -> void:
 	puntaje = maxi(puntaje - reglas.puntos_fallo(dificultad_actual), 0)
-	corazones = maxf(corazones - reglas.dano_fallo(dificultad_actual), 0.0)
+	cuadros_vida = maxi(cuadros_vida - reglas.dano_cuadros(dificultad_actual), 0)
 	fallos_en_bloque += 1
 	fallos_totales += 1
 	respondidas_totales += 1
@@ -422,7 +424,7 @@ func _registrar_fallo() -> void:
 
 
 func _avanzar_tras_respuesta() -> void:
-	if corazones <= 0.0:
+	if cuadros_vida <= 0:
 		_game_over()
 		return
 
