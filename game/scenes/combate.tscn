@@ -122,15 +122,6 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="Corazones" type="Control" parent="HUD" unique_id=910030003]
-layout_mode = 0
-offset_left = 78.0
-offset_top = 30.0
-offset_right = 190.0
-offset_bottom = 60.0
-mouse_filter = 2
-script = ExtResource("11_corazones")
-
 [node name="CentradorProgreso" type="CenterContainer" parent="HUD" unique_id=910030008]
 layout_mode = 1
 anchors_preset = 10
@@ -300,3 +291,14 @@ text = ""
 horizontal_alignment = 1
 vertical_alignment = 1
 
+[node name="CapaVida" type="CanvasLayer" parent="." unique_id=910030040]
+layer = 2
+
+[node name="Corazones" type="Control" parent="CapaVida" unique_id=910030003]
+layout_mode = 0
+offset_left = 78.0
+offset_top = 30.0
+offset_right = 190.0
+offset_bottom = 60.0
+mouse_filter = 2
+script = ExtResource("11_corazones")

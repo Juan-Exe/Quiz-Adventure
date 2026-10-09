@@ -34,6 +34,10 @@ const ENCUADRE_OCUPACION := 0.85
 ## Pausa para leer que respuesta era la correcta antes de que el plano
 ## cerrado oculte los botones.
 const SEGUNDOS_LEER_RESPUESTA := 0.65
+## La interfaz se desvanece mas despacio que el zoom, para que la
+## transicion se lea como un fundido y no como un corte.
+const FADE_UI_SALIDA := 0.3
+const FADE_UI_ENTRADA := 0.38
 
 const HEROE_IDLE := preload("res://assets/sprites/heroe/heroe_idle.png")
 const HEROE_ATAQUE := preload("res://assets/sprites/heroe/heroe_ataque.png")
@@ -63,11 +67,13 @@ const Reglas := preload("res://scripts/reglas.gd")
 @onready var respuestas_grid: GridContainer = $Respuestas
 @onready var heroe: TextureRect = $Heroe
 @onready var enemigo: TextureRect = $Enemigo
-@onready var indicador_corazones: Control = $HUD/Corazones
+## Los corazones viven en su propia capa para que el plano cerrado del
+## ataque no los escale ni los empuje fuera de pantalla: durante el
+## golpe del enemigo deben seguir visibles en su sitio.
+@onready var indicador_corazones: Control = $CapaVida/Corazones
 @onready var indicador_progreso: Control = $HUD/CentradorProgreso/Progreso
 @onready var label_cronometro: Label = $HUD/Cronometro
 @onready var label_aviso: Label = $HUD/Aviso
-@onready var hud: Control = $HUD
 @onready var cinematica: Control = $Cinematica
 @onready var pantalla_fin: Panel = $PantallaFin
 @onready var titulo_fin: Label = $PantallaFin/Titulo
@@ -572,11 +578,27 @@ func _entrar_en_plano(hacia_el_heroe: bool) -> void:
 	tween.tween_property(self, "scale", Vector2.ONE * ZOOM_ATAQUE, ZOOM_ENTRADA)
 	tween.tween_property(self, "position:x", desvio, ZOOM_ENTRADA)
 	tween.tween_property(cinematica, "modulate:a", 1.0, ZOOM_ENTRADA)
+
 	# Con el plano cerrado la interfaz queda recortada por los bordes,
-	# asi que se retira entera y la pantalla se reserva al combate.
-	tween.tween_property(hud, "modulate:a", 0.0, ZOOM_ENTRADA * 0.8)
-	tween.tween_property(enunciado_label, "modulate:a", 0.0, ZOOM_ENTRADA * 0.8)
-	tween.tween_property(respuestas_grid, "modulate:a", 0.0, ZOOM_ENTRADA * 0.8)
+	# asi que se funde a negro y la pantalla se reserva al combate. El
+	# fundido es mas lento que el zoom para que se lea como transicion.
+	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(enunciado_label, "modulate:a", 0.0, FADE_UI_SALIDA)
+	tween.tween_property(respuestas_grid, "modulate:a", 0.0, FADE_UI_SALIDA)
+	for elemento in _ui_que_se_retira(hacia_el_heroe):
+		tween.tween_property(elemento, "modulate:a", 0.0, FADE_UI_SALIDA)
+
+
+## Partes del HUD que se ocultan durante el plano.
+##
+## Cuando el golpe lo recibe el heroe los corazones se quedan: es el
+## momento en que pierden un cuadro y esconderlos desperdiciaria la
+## unica animacion que cuenta ese dano.
+func _ui_que_se_retira(ataca_el_heroe: bool) -> Array:
+	var partes: Array = [indicador_progreso, label_cronometro, label_aviso]
+	if ataca_el_heroe:
+		partes.append(indicador_corazones)
+	return partes
 
 
 ## Devuelve la escena a su encuadre normal.
@@ -587,9 +609,18 @@ func _salir_de_plano() -> void:
 	tween.tween_property(self, "scale", Vector2.ONE, ZOOM_SALIDA)
 	tween.tween_property(self, "position:x", 0.0, ZOOM_SALIDA)
 	tween.tween_property(cinematica, "modulate:a", 0.0, ZOOM_SALIDA)
-	tween.tween_property(hud, "modulate:a", 1.0, ZOOM_SALIDA)
-	tween.tween_property(enunciado_label, "modulate:a", 1.0, ZOOM_SALIDA)
-	tween.tween_property(respuestas_grid, "modulate:a", 1.0, ZOOM_SALIDA)
+
+	# La interfaz vuelve con un fundido algo mas largo que el de
+	# salida, de modo que reaparece ya con el encuadre asentado.
+	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(enunciado_label, "modulate:a", 1.0, FADE_UI_ENTRADA)
+	tween.tween_property(respuestas_grid, "modulate:a", 1.0, FADE_UI_ENTRADA)
+	# Se restauran los corazones si se habian retirado; en caso
+	# contrario el tween no cambia nada. El cronometro queda fuera a
+	# proposito: su opacidad la decide el tiempo restante, y forzarlo
+	# aqui lo haria asomar con la pregunta recien empezada.
+	for elemento in [indicador_progreso, indicador_corazones]:
+		tween.tween_property(elemento, "modulate:a", 1.0, FADE_UI_ENTRADA)
 
 
 # --- Animaciones -----------------------------------------------------
