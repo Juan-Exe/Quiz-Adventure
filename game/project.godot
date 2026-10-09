@@ -25,3 +25,8 @@ window/stretch/mode="canvas_items"
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+; Los sprites son de 3000 px y se muestran a unos 580, asi que el
+; motor los reduce al 19 %. Sin mipmaps ni filtrado ese reescalado
+; deja los bordes dentados.
+textures/default_filters/use_nearest_mipmap_filter=false
+textures/default_filters/anisotropic_filtering_level=4

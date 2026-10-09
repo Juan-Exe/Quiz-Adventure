@@ -32,11 +32,17 @@ const ANCHO := 30.0
 ## Alto respecto al ancho, segun el diseno (802 / 958).
 const RAZON_ALTO := 0.837
 ## En el diseno los corazones casi se tocan: 22 px sobre 958 de ancho.
-const RAZON_HUECO := 0.023
+## Se deja algo mas de aire porque el repaso que suaviza el contorno
+## se dibuja centrado en el borde y sobresale media linea por lado.
+const RAZON_HUECO := 0.055
 ## Altura de la linea de hombros, el punto mas ancho del corazon.
 const RAZON_HOMBROS := 0.397
 
 const CUADROS_POR_CORAZON := 3
+
+## Grosor del repaso que suaviza los bordes. Un valor bajo basta para
+## tapar el escalonado sin engordar la figura.
+const GROSOR_CONTORNO := 0.6
 
 ## Sacudida del corazon golpeado: se desplaza y vuelve, sin rebotes
 ## exagerados. El resto de la fila no se mueve, de modo que la vista
@@ -216,9 +222,7 @@ func _dibujar_esquirlas() -> void:
 		var color := COLOR_LLENO
 		color.a = 1.0 - avance
 		# Encogen conforme se alejan, para que el estallido se cierre.
-		draw_colored_polygon(
-			_rombo(centro, lado * (1.0 - avance * 0.55)), color
-		)
+		_poligono_suave(_rombo(centro, lado * (1.0 - avance * 0.55)), color)
 
 
 func _dibujar_corazon(origen: Vector2, vivos: int, indice: int = -1) -> void:
@@ -233,7 +237,7 @@ func _dibujar_corazon(origen: Vector2, vivos: int, indice: int = -1) -> void:
 	# cuadros perdidos. Pintar al reves, repintando en rojo lo que
 	# sigue vivo, no servia: las piezas se solapan entre si y el cuerpo
 	# volvia a cubrir el lobulo que acababa de caer.
-	draw_colored_polygon(silueta, rojo)
+	_poligono_suave(silueta, rojo)
 	if vivos >= CUADROS_POR_CORAZON:
 		return
 
@@ -258,7 +262,7 @@ func _dibujar_corazon(origen: Vector2, vivos: int, indice: int = -1) -> void:
 	# derecho y el izquierdo encima de todos. Ese solapamiento es el que
 	# da los bordes en diagonal del diseno; apagar las piezas una a una
 	# dejaba el corte demasiado a la izquierda en la linea de hombros.
-	draw_colored_polygon(silueta, COLOR_HERIDO)
+	_poligono_suave(silueta, COLOR_HERIDO)
 
 	var encendidos: Array = []
 	match vivos:
@@ -274,7 +278,22 @@ func _dibujar_corazon(origen: Vector2, vivos: int, indice: int = -1) -> void:
 
 	for pieza in encendidos:
 		for trozo in Geometry2D.intersect_polygons(pieza, silueta):
-			draw_colored_polygon(trozo, rojo)
+			_poligono_suave(trozo, rojo)
+
+
+## Rellena un poligono y repasa su contorno con una linea suavizada.
+##
+## El proyecto corre en GL Compatibility, que no aplica MSAA en 2D, y
+## draw_colored_polygon no admite antialiasing propio: sus diagonales
+## salen escalonadas. draw_polyline si lo admite, de modo que una
+## pasada fina del mismo color sobre el borde disimula los escalones.
+func _poligono_suave(puntos: PackedVector2Array, color: Color) -> void:
+	if puntos.size() < 3:
+		return
+	draw_colored_polygon(puntos, color)
+	var contorno := puntos.duplicate()
+	contorno.append(puntos[0])
+	draw_polyline(contorno, color, GROSOR_CONTORNO, true)
 
 
 func _silueta(origen: Vector2) -> PackedVector2Array:

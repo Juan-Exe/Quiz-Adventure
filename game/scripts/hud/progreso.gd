@@ -119,7 +119,12 @@ func _draw() -> void:
 		var color_bloque: Color = COLORES.get(bloque, Color.WHITE)
 		for _i in preguntas_por_bloque:
 			var centro := Vector2(x, y)
-			draw_circle(centro, RADIO, _color_punto(indice, color_bloque))
+			# Antialiasing explicito: el proyecto corre en GL
+			# Compatibility, que no aplica MSAA en 2D, asi que cada
+			# primitiva tiene que suavizar su propio contorno.
+			draw_circle(
+				centro, RADIO, _color_punto(indice, color_bloque), true, -1.0, true
+			)
 			if indice == actual:
 				draw_arc(
 					centro, RADIO + HOLGURA_ANILLO * 0.6, 0.0, TAU, 24,
