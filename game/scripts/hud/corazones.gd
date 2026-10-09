@@ -38,6 +38,20 @@ const RAZON_HOMBROS := 0.397
 
 const CUADROS_POR_CORAZON := 3
 
+## Sacudida del corazon golpeado: se desplaza y vuelve, sin rebotes
+## exagerados. El resto de la fila no se mueve, de modo que la vista
+## se dirige sola al corazon que acaba de recibir.
+const SACUDIDA_PIXELES := 3.2
+const SACUDIDA_DURACION := 0.26
+## Destello breve antes de asentarse en el tono apagado.
+const DESTELLO_DURACION := 0.16
+const COLOR_DESTELLO := Color("#FFD9D9")
+
+## Al vaciarse un corazon, sus tres cuadros salen despedidos y se
+## desvanecen. Es el unico momento con particulas, para que marque.
+const ESQUIRLAS_DURACION := 0.42
+const ESQUIRLA_DISTANCIA := 13.0
+
 ## Contorno en fracciones (x del ancho, y del alto), en orden horario
 ## desde la cima del lobulo izquierdo.
 const PERFIL: Array[Vector2] = [
@@ -62,6 +76,14 @@ const PERFIL: Array[Vector2] = [
 		queue_redraw()
 
 
+## Desplazamiento de cada corazon mientras dura su sacudida.
+var _sacudida: Dictionary = {}
+## Corazones que estan destellando tras recibir el golpe.
+var _destello: Dictionary = {}
+## Esquirlas en vuelo: cada una guarda centro, direccion y avance.
+var _esquirlas: Array = []
+
+
 func _ready() -> void:
 	_actualizar_tamano()
 
@@ -69,10 +91,95 @@ func _ready() -> void:
 func configurar(maximos: int, cuadros_actuales: int) -> void:
 	corazones_maximos = maximos
 	cuadros = cuadros_actuales
+	_sacudida.clear()
+	_destello.clear()
+	_esquirlas.clear()
 
 
 func actualizar(cuadros_actuales: int) -> void:
+	var antes := cuadros
 	cuadros = cuadros_actuales
+	if cuadros_actuales < antes:
+		_animar_golpe(antes, cuadros_actuales)
+
+
+## Reacciona al golpe: sacude el corazon afectado y, si alguno quedo
+## vacio, lanza sus esquirlas.
+func _animar_golpe(antes: int, ahora: int) -> void:
+	# El corazon golpeado es el que contenia el ultimo cuadro perdido,
+	# es decir el que estaba vivo justo antes del golpe.
+	var golpeado := clampi(
+		(antes - 1) / CUADROS_POR_CORAZON, 0, corazones_maximos - 1
+	)
+
+	_sacudir(golpeado)
+	_destellar(golpeado)
+
+	# Corazones que se vaciaron del todo con este golpe.
+	var primero_vacio := (ahora + CUADROS_POR_CORAZON - 1) / CUADROS_POR_CORAZON
+	var ultimo_vacio := (antes + CUADROS_POR_CORAZON - 1) / CUADROS_POR_CORAZON
+	for i in range(primero_vacio, ultimo_vacio):
+		if i >= 0 and i < corazones_maximos:
+			_estallar(i)
+
+
+func _sacudir(indice: int) -> void:
+	var tween := create_tween()
+	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	# Un golpe seco hacia fuera y un regreso amortiguado.
+	tween.tween_method(
+		_fijar_sacudida.bind(indice), 0.0, SACUDIDA_PIXELES, SACUDIDA_DURACION * 0.3
+	)
+	tween.tween_method(
+		_fijar_sacudida.bind(indice), SACUDIDA_PIXELES, -SACUDIDA_PIXELES * 0.45,
+		SACUDIDA_DURACION * 0.35
+	)
+	tween.tween_method(
+		_fijar_sacudida.bind(indice), -SACUDIDA_PIXELES * 0.45, 0.0,
+		SACUDIDA_DURACION * 0.35
+	)
+
+
+func _fijar_sacudida(valor: float, indice: int) -> void:
+	_sacudida[indice] = valor
+	queue_redraw()
+
+
+func _destellar(indice: int) -> void:
+	var tween := create_tween()
+	tween.tween_method(_fijar_destello.bind(indice), 1.0, 0.0, DESTELLO_DURACION)
+
+
+func _fijar_destello(valor: float, indice: int) -> void:
+	_destello[indice] = valor
+	queue_redraw()
+
+
+## Lanza los tres cuadros del corazon que acaba de vaciarse.
+func _estallar(indice: int) -> void:
+	var alto := ANCHO * RAZON_ALTO
+	var paso := ANCHO + ANCHO * RAZON_HUECO
+	var base := Vector2(indice * paso + ANCHO * 0.5, alto * RAZON_HOMBROS)
+	# Las tres esquirlas salen en abanico hacia arriba, no en todas
+	# direcciones: queda mas contenido y no invade la fila vecina.
+	var direcciones := [
+		Vector2(-0.75, -0.66), Vector2(0.0, -1.0), Vector2(0.75, -0.66)
+	]
+	for dir in direcciones:
+		var esquirla := {"centro": base, "dir": dir, "avance": 0.0}
+		_esquirlas.append(esquirla)
+		var tween := create_tween()
+		tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tween.tween_method(
+			func(v: float):
+				esquirla["avance"] = v
+				queue_redraw(),
+			0.0, 1.0, ESQUIRLAS_DURACION
+		)
+		tween.tween_callback(func():
+			_esquirlas.erase(esquirla)
+			queue_redraw()
+		)
 
 
 func _actualizar_tamano() -> void:
@@ -93,17 +200,40 @@ func _draw() -> void:
 		)
 		if vivos <= 0:
 			continue
-		_dibujar_corazon(Vector2(i * paso, 0.0), vivos)
+		# La sacudida desplaza solo al corazon golpeado.
+		var desvio: float = _sacudida.get(i, 0.0)
+		_dibujar_corazon(Vector2(i * paso + desvio, 0.0), vivos, i)
+
+	_dibujar_esquirlas()
 
 
-func _dibujar_corazon(origen: Vector2, vivos: int) -> void:
+## Restos del corazon que acaba de romperse, alejandose y apagandose.
+func _dibujar_esquirlas() -> void:
+	var lado := ANCHO * 0.3
+	for e in _esquirlas:
+		var avance: float = e["avance"]
+		var centro: Vector2 = e["centro"] + e["dir"] * ESQUIRLA_DISTANCIA * avance
+		var color := COLOR_LLENO
+		color.a = 1.0 - avance
+		# Encogen conforme se alejan, para que el estallido se cierre.
+		draw_colored_polygon(
+			_rombo(centro, lado * (1.0 - avance * 0.55)), color
+		)
+
+
+func _dibujar_corazon(origen: Vector2, vivos: int, indice: int = -1) -> void:
 	var silueta := _silueta(origen)
+
+	# Justo tras el golpe el corazon aclara un instante, para que el
+	# impacto se note aunque el cuadro perdido sea pequeno.
+	var brillo: float = _destello.get(indice, 0.0)
+	var rojo := COLOR_LLENO if brillo <= 0.0 else COLOR_LLENO.lerp(COLOR_DESTELLO, brillo)
 
 	# El contorno se dibuja siempre completo y encima se apagan los
 	# cuadros perdidos. Pintar al reves, repintando en rojo lo que
 	# sigue vivo, no servia: las piezas se solapan entre si y el cuerpo
 	# volvia a cubrir el lobulo que acababa de caer.
-	draw_colored_polygon(silueta, COLOR_LLENO)
+	draw_colored_polygon(silueta, rojo)
 	if vivos >= CUADROS_POR_CORAZON:
 		return
 
@@ -144,7 +274,7 @@ func _dibujar_corazon(origen: Vector2, vivos: int) -> void:
 
 	for pieza in encendidos:
 		for trozo in Geometry2D.intersect_polygons(pieza, silueta):
-			draw_colored_polygon(trozo, COLOR_LLENO)
+			draw_colored_polygon(trozo, rojo)
 
 
 func _silueta(origen: Vector2) -> PackedVector2Array:
