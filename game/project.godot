@@ -19,7 +19,16 @@ config/icon="res://icon.svg"
 
 window/size/viewport_width=1920
 window/size/viewport_height=1080
+; La ventana arranca mas pequena que el viewport para caber en
+; portatiles de 1366 px sin abrirse fuera de pantalla.
+window/size/window_width_override=1280
+window/size/window_height_override=720
 window/stretch/mode="canvas_items"
+; "expand" conserva la proporcion y aprovecha el espacio sobrante
+; mostrando mas escena a los lados, en vez de recortar la composicion
+; como hace el modo por defecto en pantallas de otra relacion.
+window/stretch/aspect="expand"
+window/size/resizable=true
 
 [rendering]
 
