@@ -34,6 +34,9 @@ const ENCUADRE_OCUPACION := 0.85
 ## Pausa para leer que respuesta era la correcta antes de que el plano
 ## cerrado oculte los botones.
 const SEGUNDOS_LEER_RESPUESTA := 0.65
+## Temas probados sin exito en la busqueda actual. Evita recorrer en
+## circulo combinaciones ya agotadas.
+var _temas_sin_preguntas: Dictionary = {}
 ## La interfaz se desvanece mas despacio que el zoom, para que la
 ## transicion se lea como un fundido y no como un corte.
 const FADE_UI_SALIDA := 0.3
@@ -338,12 +341,28 @@ func _on_request_completed(
 
 func _reintentar_con_otro_tema() -> void:
 	var temas: Array = temas_por_dificultad.get(dificultad_actual, [])
-	var otros := temas.filter(func(t): return t != tema_actual)
-	if otros.size() > 0:
-		tema_actual = otros[randi() % otros.size()]
-	else:
-		# Ya no quedan preguntas nuevas en ninguna combinacion de esta dificultad.
-		ya_usadas_por_combo.erase(_clave_combo())
+	if temas.is_empty():
+		peticion_en_curso = false
+		return
+
+	# El tema actual acaba de responder "sin preguntas", asi que se
+	# apunta y se prueba el siguiente. Antes se elegia al azar y con
+	# dos o tres preguntas por tema la partida volvia una y otra vez a
+	# combinaciones agotadas, quedandose esperando para siempre.
+	_temas_sin_preguntas[_clave_combo()] = true
+
+	for tema in temas:
+		if not _temas_sin_preguntas.has("%s|%s" % [dificultad_actual, tema]):
+			tema_actual = tema
+			pedir_pregunta()
+			return
+
+	# Agotada la dificultad entera: se permite repetir preguntas antes
+	# que dejar la partida bloqueada.
+	for tema in temas:
+		ya_usadas_por_combo.erase("%s|%s" % [dificultad_actual, tema])
+		_temas_sin_preguntas.erase("%s|%s" % [dificultad_actual, tema])
+	tema_actual = temas[randi() % temas.size()]
 	pedir_pregunta()
 
 
@@ -355,6 +374,9 @@ func _mostrar_pregunta_animada(json: Dictionary) -> void:
 	tween.tween_property(enunciado_label, "modulate:a", 0.0, DURACION_FADE)
 	tween.tween_property(respuestas_grid, "modulate:a", 0.0, DURACION_FADE)
 	tween.chain().tween_callback(func():
+		# La busqueda dio fruto: se olvida que temas fallaron, para que
+		# la proxima empiece de cero.
+		_temas_sin_preguntas.clear()
 		pregunta_actual_id = json["id"]
 		enunciado_label.text = json["enunciado"]
 		var respuestas: Dictionary = json["respuestas"]

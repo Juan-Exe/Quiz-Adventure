@@ -278,7 +278,10 @@ func _dibujar_corazon(origen: Vector2, vivos: int, indice: int = -1) -> void:
 
 	for pieza in encendidos:
 		for trozo in Geometry2D.intersect_polygons(pieza, silueta):
-			_poligono_suave(trozo, rojo)
+			# Sin repasar el contorno: estas piezas van por dentro del
+			# corazon y la linea sobresalia de la silueta, dejando un
+			# saliente rojo fuera de la figura.
+			draw_colored_polygon(trozo, rojo)
 
 
 ## Rellena un poligono y repasa su contorno con una linea suavizada.
