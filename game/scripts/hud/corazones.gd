@@ -108,34 +108,43 @@ func _dibujar_corazon(origen: Vector2, vivos: int) -> void:
 		return
 
 	var y_hombros := origen.y + ANCHO * RAZON_ALTO * RAZON_HOMBROS
-	var alto := ANCHO * RAZON_ALTO
 
-	# Los cuadros caen de derecha a izquierda. Cada perdida se apaga
-	# como una banda vertical, de modo que el corte sigue el eje de la
-	# V y el corazon no pierde su forma.
-	var apagado_desde := ANCHO
+	# Los tres cuadrados girados del diseno, medidos sobre los archivos
+	# "Perdida de corazon *.png": los dos de arriba, centrados en la
+	# linea de hombros a un tercio y dos tercios del ancho, forman los
+	# lobulos y la V; el de abajo, centrado y mas bajo, cierra la punta.
+	var alto := ANCHO * RAZON_ALTO
+	var lado := ANCHO * 0.666
+	var sup_izq := _rombo(Vector2(origen.x + ANCHO * 0.332, y_hombros), lado)
+	var sup_der := _rombo(Vector2(origen.x + ANCHO * 0.667, y_hombros), lado)
+	# El cuadro inferior se alarga un pelo para que su vertice alcance
+	# la punta del contorno y no quede un pixel apagado ahi.
+	var inferior := _rombo(
+		Vector2(origen.x + ANCHO * 0.5, origen.y + alto * 0.602), lado * 1.02
+	)
+
+	# Primero se apaga todo el corazon y despues se repintan en rojo los
+	# cuadrados que siguen vivos, por orden: el inferior encima del
+	# derecho y el izquierdo encima de todos. Ese solapamiento es el que
+	# da los bordes en diagonal del diseno; apagar las piezas una a una
+	# dejaba el corte demasiado a la izquierda en la linea de hombros.
+	draw_colored_polygon(silueta, COLOR_HERIDO)
+
+	var encendidos: Array = []
 	match vivos:
 		2:
-			# Cae el lobulo derecho: se apaga la mitad derecha por
-			# encima de los hombros, donde vive ese cuadro.
-			var zona := _rectangulo(Rect2(
-				origen.x + ANCHO * 0.5, origen.y,
-				ANCHO * 0.5, y_hombros - origen.y
-			))
-			for trozo in Geometry2D.intersect_polygons(zona, silueta):
-				draw_colored_polygon(trozo, COLOR_HERIDO)
-			return
+			# El cuadro inferior se recorta contra el derecho ya caido:
+			# comparten la mitad derecha del cuerpo y, sin recortar,
+			# volveria a encender lo que el golpe acaba de apagar.
+			encendidos = [sup_izq]
+			for resto in Geometry2D.clip_polygons(inferior, sup_der):
+				encendidos.append(resto)
 		1:
-			# Cae tambien el cuerpo: resiste solo la mitad izquierda.
-			apagado_desde = ANCHO * 0.5
-		0:
-			apagado_desde = 0.0
+			encendidos = [sup_izq]
 
-	var resto := _rectangulo(Rect2(
-		origen.x + apagado_desde, origen.y, ANCHO - apagado_desde, alto
-	))
-	for trozo in Geometry2D.intersect_polygons(resto, silueta):
-		draw_colored_polygon(trozo, COLOR_HERIDO)
+	for pieza in encendidos:
+		for trozo in Geometry2D.intersect_polygons(pieza, silueta):
+			draw_colored_polygon(trozo, COLOR_LLENO)
 
 
 func _silueta(origen: Vector2) -> PackedVector2Array:
