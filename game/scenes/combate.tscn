@@ -13,6 +13,17 @@
 [ext_resource type="Script" path="res://scripts/hud/corazones.gd" id="11_corazones"]
 [ext_resource type="Script" path="res://scripts/hud/progreso.gd" id="12_progreso"]
 
+[ext_resource type="Script" path="res://scripts/hud/respuesta.gd" id="13_respuesta"]
+
+[ext_resource type="Script" path="res://scripts/hud/moneda.gd" id="14_moneda"]
+[ext_resource type="Script" path="res://scripts/hud/tienda.gd" id="15_tienda"]
+[ext_resource type="Script" path="res://scripts/hud/barra_comodines.gd" id="16_comodines"]
+[ext_resource type="Script" path="res://scripts/hud/tutor_panel.gd" id="17_tutor"]
+[ext_resource type="Script" path="res://scripts/hud/marco_decorado.gd" id="18_marco"]
+[ext_resource type="Script" path="res://scripts/hud/enunciado.gd" id="19_enunciado"]
+[ext_resource type="Script" path="res://scripts/hud/marco_respuesta.gd" id="20_marco_respuesta"]
+[ext_resource type="PackedScene" path="res://scenes/ambiente_combate.tscn" id="21_ambiente"]
+
 [sub_resource type="Gradient" id="Gradient_barra"]
 offsets = PackedFloat32Array(0, 0.55, 1)
 colors = PackedColorArray(0, 0, 0, 1, 0, 0, 0, 0.78, 0, 0, 0, 0)
@@ -30,13 +41,43 @@ fill_to = Vector2(0, 0)
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fin"]
 bg_color = Color(0.0392, 0.0627, 0.0745, 0.88)
 
+[sub_resource type="StyleBoxFlat" id="StyleBox_tienda_atenuada"]
+bg_color = Color(0.08, 0.14, 0.16, 0.23)
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxFlat_checkpoint"]
+
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_enunciado"]
-bg_color = Color(0.2235, 0.2784, 0.2784, 0.8)
-border_width_left = 3
-border_width_top = 3
-border_width_right = 3
-border_width_bottom = 3
-border_color = Color(0.2235, 0.2784, 0.2784, 1)
+content_margin_left = 66.0
+content_margin_top = 26.0
+content_margin_right = 66.0
+content_margin_bottom = 26.0
+bg_color = Color(0.2235, 0.2784, 0.2784, 0.7)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_respuesta"]
+draw_center = false
+content_margin_left = 38.0
+content_margin_top = 20.0
+content_margin_right = 38.0
+content_margin_bottom = 20.0
+bg_color = Color(0.2235, 0.2784, 0.2784, 0.7)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_respuesta_hover"]
+draw_center = false
+content_margin_left = 38.0
+content_margin_top = 20.0
+content_margin_right = 38.0
+content_margin_bottom = 20.0
+bg_color = Color(0.2235, 0.2784, 0.2784, 0.82)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_respuesta_pressed"]
+draw_center = false
+content_margin_left = 38.0
+content_margin_top = 20.0
+content_margin_right = 38.0
+content_margin_bottom = 20.0
+bg_color = Color(0.2235, 0.2784, 0.2784, 0.92)
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_foco_respuesta"]
 
 [node name="Combate" type="Control" unique_id=341390957]
 layout_mode = 3
@@ -49,6 +90,7 @@ theme = ExtResource("3_theme")
 script = ExtResource("1_combate")
 
 [node name="HTTPRequest" type="HTTPRequest" parent="." unique_id=1102258889]
+timeout = 8.0
 
 [node name="FondoCombate" type="TextureRect" parent="." unique_id=1755554146]
 layout_mode = 1
@@ -61,6 +103,9 @@ mouse_filter = 2
 texture = ExtResource("4_fondo")
 expand_mode = 1
 stretch_mode = 6
+
+[node name="Ambiente" parent="FondoCombate" instance=ExtResource("21_ambiente")]
+layout_mode = 1
 
 [node name="ReferenciaPrototipo" type="TextureRect" parent="." unique_id=726483167]
 visible = false
@@ -78,7 +123,7 @@ texture = ExtResource("2_referencia")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Enunciado" type="Label" parent="." unique_id=869484758]
+[node name="Enunciado" type="Panel" parent="." unique_id=869484758]
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
@@ -87,12 +132,32 @@ offset_top = 148.0
 offset_right = -251.0
 offset_bottom = 384.0
 grow_horizontal = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_enunciado")
+
+[node name="Texto" type="Label" parent="Enunciado"]
+layout_mode = 0
+offset_left = 66.0
+offset_top = 26.0
+offset_right = 1349.0
+offset_bottom = 210.0
+mouse_filter = 2
 theme_override_font_sizes/font_size = 45
-theme_override_styles/normal = SubResource("StyleBoxFlat_enunciado")
 text = "ENUNCIADO PREGUNTA"
 horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 3
+script = ExtResource("19_enunciado")
+
+[node name="MarcoDecorativo" type="Control" parent="Enunciado"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("18_marco")
 
 [node name="Heroe" type="TextureRect" parent="." unique_id=630266865]
 layout_mode = 1
@@ -185,52 +250,123 @@ vertical_alignment = 1
 
 [node name="Respuestas" type="GridContainer" parent="." unique_id=704900027]
 layout_mode = 1
-anchors_preset = 7
-anchor_left = 0.5
+anchors_preset = 12
 anchor_top = 1.0
-anchor_right = 0.5
+anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -639.0
-offset_top = -305.0
-offset_right = 639.0
+offset_left = 254.0
+offset_top = -326.0
+offset_right = -251.0
 offset_bottom = -126.0
 grow_horizontal = 2
 grow_vertical = 0
-theme_override_constants/h_separation = 34
-theme_override_constants/v_separation = 32
+theme_override_constants/h_separation = 24
+theme_override_constants/v_separation = 20
 columns = 2
 
 [node name="Respuesta1" type="Button" parent="Respuestas" unique_id=2070264750]
-custom_minimum_size = Vector2(621, 73)
+custom_minimum_size = Vector2(0, 90)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 theme_override_font_sizes/font_size = 35
+theme_override_styles/normal = SubResource("StyleBoxFlat_respuesta")
+theme_override_styles/hover = SubResource("StyleBoxFlat_respuesta_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_respuesta_pressed")
+theme_override_styles/disabled = SubResource("StyleBoxFlat_respuesta")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_foco_respuesta")
 text = "RESPUESTA 1"
+autowrap_mode = 3
+clip_text = true
+script = ExtResource("13_respuesta")
+
+[node name="MarcoDecorativo" type="Control" parent="Respuestas/Respuesta1"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("20_marco_respuesta")
 
 [node name="Respuesta2" type="Button" parent="Respuestas" unique_id=2054156792]
-custom_minimum_size = Vector2(621, 73)
+custom_minimum_size = Vector2(0, 90)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 theme_override_font_sizes/font_size = 35
+theme_override_styles/normal = SubResource("StyleBoxFlat_respuesta")
+theme_override_styles/hover = SubResource("StyleBoxFlat_respuesta_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_respuesta_pressed")
+theme_override_styles/disabled = SubResource("StyleBoxFlat_respuesta")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_foco_respuesta")
 text = "RESPUESTA 2"
+autowrap_mode = 3
+clip_text = true
+script = ExtResource("13_respuesta")
+
+[node name="MarcoDecorativo" type="Control" parent="Respuestas/Respuesta2"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("20_marco_respuesta")
 
 [node name="Respuesta3" type="Button" parent="Respuestas" unique_id=549877357]
-custom_minimum_size = Vector2(621, 73)
+custom_minimum_size = Vector2(0, 90)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 theme_override_font_sizes/font_size = 35
+theme_override_styles/normal = SubResource("StyleBoxFlat_respuesta")
+theme_override_styles/hover = SubResource("StyleBoxFlat_respuesta_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_respuesta_pressed")
+theme_override_styles/disabled = SubResource("StyleBoxFlat_respuesta")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_foco_respuesta")
 text = "RESPUESTA 3"
+autowrap_mode = 3
+clip_text = true
+script = ExtResource("13_respuesta")
+
+[node name="MarcoDecorativo" type="Control" parent="Respuestas/Respuesta3"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("20_marco_respuesta")
 
 [node name="Respuesta4" type="Button" parent="Respuestas" unique_id=1601084832]
-custom_minimum_size = Vector2(621, 73)
+custom_minimum_size = Vector2(0, 90)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 theme_override_font_sizes/font_size = 35
+theme_override_styles/normal = SubResource("StyleBoxFlat_respuesta")
+theme_override_styles/hover = SubResource("StyleBoxFlat_respuesta_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_respuesta_pressed")
+theme_override_styles/disabled = SubResource("StyleBoxFlat_respuesta")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_foco_respuesta")
 text = "RESPUESTA 4"
+autowrap_mode = 3
+clip_text = true
+script = ExtResource("13_respuesta")
+
+[node name="MarcoDecorativo" type="Control" parent="Respuestas/Respuesta4"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("20_marco_respuesta")
 
 [node name="Cinematica" type="Control" parent="." unique_id=910030030]
 modulate = Color(1, 1, 1, 0)
@@ -323,3 +459,290 @@ offset_right = 190.0
 offset_bottom = 60.0
 mouse_filter = 2
 script = ExtResource("11_corazones")
+
+[node name="Reiniciar" type="Button" parent="PantallaFin"]
+layout_mode = 1
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -430.0
+offset_top = 180.0
+offset_right = -30.0
+offset_bottom = 260.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_font_sizes/font_size = 32
+text = "Volver a jugar"
+
+[node name="Menu" type="Button" parent="PantallaFin"]
+layout_mode = 1
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = 30.0
+offset_top = 180.0
+offset_right = 430.0
+offset_bottom = 260.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_font_sizes/font_size = 32
+text = "Volver al menú"
+
+[node name="SaldoCompra" type="HBoxContainer" parent="CapaVida"]
+theme = ExtResource("3_theme")
+layout_mode = 1
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 78.0
+offset_top = -92.0
+offset_right = 320.0
+offset_bottom = -42.0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="Moneda" type="Control" parent="CapaVida/SaldoCompra"]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("14_moneda")
+
+[node name="Cantidad" type="Label" parent="CapaVida/SaldoCompra"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.1922, 0.2353, 0.2392, 1)
+theme_override_colors/font_outline_color = Color(0.0706, 0.1137, 0.1333, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 32
+text = "0"
+vertical_alignment = 1
+
+[node name="Recuperacion" type="Panel" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_fin")
+
+[node name="Mensaje" type="Label" parent="Recuperacion"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -650.0
+offset_top = -160.0
+offset_right = 650.0
+offset_bottom = 60.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_font_sizes/font_size = 38
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="Reintentar" type="Button" parent="Recuperacion"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -430.0
+offset_top = 110.0
+offset_right = -30.0
+offset_bottom = 190.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_font_sizes/font_size = 32
+text = "Reintentar"
+
+[node name="Menu" type="Button" parent="Recuperacion"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = 30.0
+offset_top = 110.0
+offset_right = 430.0
+offset_bottom = 190.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_font_sizes/font_size = 32
+text = "Volver al menú"
+
+[node name="VariacionSaldo" type="Label" parent="CapaVida"]
+modulate = Color(1, 1, 1, 0)
+theme = ExtResource("3_theme")
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0.0706, 0.1137, 0.1333, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 32
+text = ""
+
+[node name="Checkpoint" type="Panel" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBox_tienda_atenuada")
+
+[node name="Ventana" type="PanelContainer" parent="Checkpoint"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -737.0
+offset_top = -505.0
+offset_right = 737.0
+offset_bottom = 505.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_checkpoint")
+
+[node name="Contenido" type="VBoxContainer" parent="Checkpoint/Ventana"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="Titulo" type="Label" parent="Checkpoint/Ventana/Contenido"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.73, 0.87, 0.83, 1)
+theme_override_font_sizes/font_size = 34
+text = "Fácil completado"
+horizontal_alignment = 1
+
+[node name="Pausa" type="Label" parent="Checkpoint/Ventana/Contenido"]
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "El tiempo está en pausa."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Destino" type="Label" parent="Checkpoint/Ventana/Contenido"]
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Siguiente desafío: Media"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Riesgo" type="Label" parent="Checkpoint/Ventana/Contenido"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.73, 0.87, 0.83, 1)
+theme_override_font_sizes/font_size = 22
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Tienda" type="ScrollContainer" parent="Checkpoint/Ventana/Contenido"]
+custom_minimum_size = Vector2(0, 0)
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+follow_focus = true
+script = ExtResource("15_tienda")
+
+[node name="EstadoGuardado" type="Label" parent="Checkpoint/Ventana/Contenido"]
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Continuar" type="Button" parent="Checkpoint/Ventana/Contenido"]
+custom_minimum_size = Vector2(225, 50)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 24
+text = "Continuar a Media"
+
+theme_override_styles/normal = SubResource("StyleBoxFlat_checkpoint")
+theme_override_styles/hover = SubResource("StyleBoxFlat_checkpoint")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_checkpoint")
+theme_override_styles/focus = SubResource("StyleBoxFlat_checkpoint")
+theme_override_colors/font_color = Color(0.2235, 0.2784, 0.2784, 1)
+theme_override_colors/font_hover_color = Color(0.25, 0.37, 0.38, 1)
+
+[node name="Finalizar" type="Button" parent="Checkpoint/Ventana/Contenido"]
+visible = false
+custom_minimum_size = Vector2(225, 50)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 24
+text = "Finalizar aventura"
+
+theme_override_styles/normal = SubResource("StyleBoxFlat_checkpoint")
+theme_override_styles/hover = SubResource("StyleBoxFlat_checkpoint")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_checkpoint")
+theme_override_styles/focus = SubResource("StyleBoxFlat_checkpoint")
+theme_override_colors/font_color = Color(0.2235, 0.2784, 0.2784, 1)
+theme_override_colors/font_hover_color = Color(0.25, 0.37, 0.38, 1)
+
+[node name="ReintentarGuardado" type="Button" parent="Checkpoint/Ventana/Contenido"]
+visible = false
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "Reintentar guardado"
+
+[node name="Comodines" type="HBoxContainer" parent="CapaVida"]
+theme = ExtResource("3_theme")
+layout_mode = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -542.0
+offset_top = 24.0
+offset_right = -78.0
+offset_bottom = 84.0
+grow_horizontal = 0
+script = ExtResource("16_comodines")
+
+[node name="EstadoComodin" type="Label" parent="CapaVida"]
+theme = ExtResource("3_theme")
+layout_mode = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -630.0
+offset_top = 92.0
+offset_right = -78.0
+offset_bottom = 146.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.73,0.87,0.83,1)
+theme_override_colors/font_outline_color = Color(0.0706,0.1137,0.1333,1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 22
+horizontal_alignment = 2
+
+[node name="Tutor" type="CanvasLayer" parent="."]
+script = ExtResource("17_tutor")
+
+[node name="Tutor" type="Button" parent="PantallaFin"]
+layout_mode = 1
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -300.0
+offset_top = 300.0
+offset_right = 300.0
+offset_bottom = 370.0
+theme_override_font_sizes/font_size = 28
+text = "Ver devolución del tutor"

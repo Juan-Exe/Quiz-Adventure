@@ -1,0 +1,49 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ambiente_combate.gd" id="1_ambiente"]
+[ext_resource type="Shader" path="res://assets/shaders/bruma_ambiente.gdshader" id="2_bruma"]
+[ext_resource type="Script" path="res://scripts/hierba_ambiente.gd" id="3_hierba"]
+[ext_resource type="Shader" path="res://assets/shaders/mascara_cesped.gdshader" id="4_mascara"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_bruma"]
+resource_local_to_scene = true
+shader = ExtResource("2_bruma")
+shader_parameter/intensidad = 0.28
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hierba"]
+resource_local_to_scene = true
+shader = ExtResource("4_mascara")
+
+[node name="Ambiente" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_ambiente")
+
+[node name="Bruma" type="ColorRect" parent="."]
+show_behind_parent = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+material = SubResource("ShaderMaterial_bruma")
+color = Color(1, 1, 1, 1)
+
+[node name="Hierba" type="Control" parent="."]
+show_behind_parent = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+material = SubResource("ShaderMaterial_hierba")
+script = ExtResource("3_hierba")

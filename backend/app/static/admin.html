@@ -230,7 +230,7 @@ function renderizarTabla() {
     const tr = document.createElement("tr");
     const opciones = ["a", "b", "c", "d"];
     const respuestasHtml = opciones.map(op => {
-      const texto = p["respuesta_" + op];
+      const texto = escapeHtml(p["respuesta_" + op]);
       const esCorrecta = p.correcta === op;
       return `<div>${op.toUpperCase()}) ${esCorrecta ? '<span class="correcta-marca">' + texto + ' &check;</span>' : texto}</div>`;
     }).join("");
@@ -325,7 +325,11 @@ document.getElementById("form-pregunta").addEventListener("submit", async (e) =>
     });
     if (!res.ok) {
       const detalle = await res.json().catch(() => null);
-      throw new Error(detalle?.detail || "El servidor rechazo la solicitud");
+      const errores = detalle?.detail;
+      const mensaje = Array.isArray(errores)
+        ? errores.map(error => `${error.loc?.slice(1).join(".") || "Pregunta"}: ${error.msg}`).join("; ")
+        : errores;
+      throw new Error(mensaje || "El servidor rechazo la solicitud");
     }
     mostrarEstado(esEdicion ? "Pregunta actualizada" : "Pregunta creada", "ok");
     cancelarEdicion();

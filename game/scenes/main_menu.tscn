@@ -1,6 +1,8 @@
-[gd_scene load_steps=2 format=3 uid="uid://bxqvhg8mainmenu"]
+[gd_scene load_steps=3 format=3 uid="uid://bxqvhg8mainmenu"]
 
 [ext_resource type="Script" path="res://scripts/main_menu.gd" id="1_menu"]
+
+[ext_resource type="Theme" path="res://assets/fonts/theme_principal.tres" id="2_theme"]
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -10,6 +12,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_menu")
+theme = ExtResource("2_theme")
 
 [node name="CenterContainer" type="CenterContainer" parent="."]
 layout_mode = 1
@@ -33,9 +36,28 @@ text = "Quiz Adventure"
 layout_mode = 2
 text = "Jugar"
 
+[node name="BotonContinuar" type="Button" parent="CenterContainer/VBoxContainer"]
+visible = false
+layout_mode = 2
+text = "Continuar"
+
 [node name="BotonSalir" type="Button" parent="CenterContainer/VBoxContainer"]
 layout_mode = 2
 text = "Salir"
+
+[node name="Estado" type="Label" parent="CenterContainer/VBoxContainer"]
+visible = false
+custom_minimum_size = Vector2(500, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ConfirmarNueva" type="ConfirmationDialog" parent="."]
+title = "Nueva aventura"
+dialog_text = "Comenzar de nuevo descarta el checkpoint guardado.\n¿Quieres iniciar otra aventura?"
+ok_button_text = "Nueva aventura"
+cancel_button_text = "Conservar progreso"
 
 [connection signal="pressed" from="CenterContainer/VBoxContainer/BotonJugar" to="." method="_on_jugar_pressed"]
 [connection signal="pressed" from="CenterContainer/VBoxContainer/BotonSalir" to="." method="_on_salir_pressed"]

@@ -12,6 +12,7 @@ const PREGUNTAS_POR_BLOQUE := 5
 const CORAZONES_INICIALES := 3.0
 
 const LIMITE_TIEMPO := 150.0
+## Acierto hasta 75 s inclusive: base +1. Después: base -1,5.
 const UMBRAL_PENALIZACION := 0.5
 const PENALIZACION_LENTITUD := 1.5
 
@@ -33,14 +34,10 @@ const ETIQUETAS := {
 
 const PUNTOS_ACIERTO := {"facil": 3, "intermedio": 5, "dificil": 8}
 const PUNTOS_FALLO := {"facil": 1, "intermedio": 2, "dificil": 3}
-## La vida se cuenta en cuadros, no en corazones: cada corazon del
-## diseno se compone de tres cuadrados girados, asi que hay 9 cuadros
-## en total. Un fallo apaga tantos cuadros como diga su dificultad, y
-## es lo que determina cuantos golpes aguanta el jugador.
-const CUADROS_POR_CORAZON := 3
-const DANO_CUADROS := {"facil": 1, "intermedio": 2, "dificil": 3}
-
-const DANO_FALLO := {"facil": 0.5, "intermedio": 0.75, "dificil": 1.0}
+## Cada corazon tiene tres cuadrados, segun los disenos originales
+## y la indicacion del autor. El dano consume piezas completas.
+const UNIDADES_POR_CORAZON := 3
+const DANO_UNIDADES := {"facil": 1, "intermedio": 2, "dificil": 3}
 
 
 func puntos_acierto(dificultad: String) -> int:
@@ -56,21 +53,18 @@ func puntos_fallo(dificultad: String) -> int:
 
 
 func dano_fallo(dificultad: String) -> float:
+	return float(dano_unidades(dificultad)) / UNIDADES_POR_CORAZON
+
+
+## Facil pierde un cuadrado, Media dos, Dificil tres y Master seis.
+func dano_unidades(dificultad: String) -> int:
 	if dificultad == "master":
-		return DANO_FALLO["dificil"] * MULTIPLICADOR_MASTER
-	return DANO_FALLO.get(dificultad, 0.0)
+		return int(DANO_UNIDADES["dificil"] * MULTIPLICADOR_MASTER)
+	return DANO_UNIDADES.get(dificultad, 0)
 
 
-## Cuadros que apaga un fallo en esa dificultad.
-func dano_cuadros(dificultad: String) -> int:
-	if dificultad == "master":
-		return int(DANO_CUADROS["dificil"] * MULTIPLICADOR_MASTER)
-	return DANO_CUADROS.get(dificultad, 0)
-
-
-## Total de cuadros con que arranca la partida.
-func cuadros_iniciales() -> int:
-	return int(CORAZONES_INICIALES) * CUADROS_POR_CORAZON
+func unidades_iniciales() -> int:
+	return roundi(CORAZONES_INICIALES * UNIDADES_POR_CORAZON)
 
 
 func umbral_segundos() -> float:

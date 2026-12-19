@@ -1,6 +1,6 @@
 [gd_resource type="Theme" format=3 uid="uid://byf7fnac1sayy"]
 
-[ext_resource type="FontFile" uid="uid://dwnssyeweo7d2" path="res://assets/fonts/Montserrat-VariableFont.ttf" id="1_montserrat"]
+[ext_resource type="FontFile" path="res://assets/fonts/CrimsonPro-VariableFont.ttf" id="1_crimson"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button"]
 bg_color = Color(0.0706, 0.1137, 0.1333, 0.7)
@@ -11,13 +11,20 @@ border_width_bottom = 3
 border_color = Color(0.1451, 0.2078, 0.2314, 1)
 
 [sub_resource type="FontVariation" id="FontVariation_bold"]
-base_font = ExtResource("1_montserrat")
+base_font = ExtResource("1_crimson")
 variation_opentype = {
 2003265652: 700.0
 }
 
+[sub_resource type="FontVariation" id="FontVariation_cuerpo"]
+base_font = ExtResource("1_crimson")
+variation_opentype = {
+2003265652: 400.0
+}
+
 [resource]
-default_font = SubResource("FontVariation_bold")
+default_font = SubResource("FontVariation_cuerpo")
+Button/fonts/font = SubResource("FontVariation_bold")
 Button/styles/focus = SubResource("StyleBoxFlat_button")
 Button/styles/hover = SubResource("StyleBoxFlat_button")
 Button/styles/normal = SubResource("StyleBoxFlat_button")

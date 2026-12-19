@@ -2,11 +2,9 @@
 extends Control
 ## Fila de puntos que representa el avance de la partida.
 ##
-## Un punto por pregunta, agrupados por bloque de dificultad. El punto
-## nace gris y solo toma color cuando la pregunta se responde: el color
-## del bloque si se acerto, rojo si se fallo. El punto de la pregunta
-## en curso se marca con un anillo para que siempre se sepa donde esta
-## el jugador.
+## Cada bloque tiene cinco preguntas. Cada resultado ocupa su punto:
+## acertar lo completa con el color del bloque, fallar lo deja rojo.
+## Ambos resultados avanzan a la siguiente pregunta.
 
 ## Colores por bloque, tomados del archivo de diseno. Master no figura
 ## aqui a proposito: es un bloque oculto y no se anuncia en la fila.
@@ -33,8 +31,8 @@ const GROSOR_ANILLO := 2.5
 ## Radio extra del anillo respecto al punto.
 const HOLGURA_ANILLO := 5.0
 
-## Resultado de cada pregunta ya respondida: true si se acerto.
-var _resultados: Array[bool] = []
+## Resultado definitivo por pregunta visible; no se sobrescribe al avanzar.
+var _resultados: Dictionary = {}
 
 ## Exportados para que la fila se vea y se pueda ajustar desde el
 ## editor; en ejecucion los sobrescribe configurar() con las reglas.
@@ -79,16 +77,12 @@ func configurar(orden: Array, por_bloque: int) -> void:
 	queue_redraw()
 
 
-## Registra el resultado de la pregunta en curso y avanza el marcador.
+## Toda pregunta resuelta consume una posicion, incluso si se pierde.
 func registrar(acierto: bool) -> void:
-	# Master no tiene puntos propios, asi que una vez completada la fila
-	# se deja de registrar y el marcador se retira.
-	if _resultados.size() >= _total_puntos():
-		actual = -1
-		queue_redraw()
+	if actual < 0 or actual >= _total_puntos():
 		return
-	_resultados.append(acierto)
-	actual = _resultados.size()
+	_resultados[actual] = acierto
+	actual += 1
 	if actual >= _total_puntos():
 		actual = -1
 	queue_redraw()
@@ -102,8 +96,6 @@ func _total_puntos() -> int:
 func saltar_a_bloque(indice_bloque: int) -> void:
 	var total := _total_puntos()
 	var destino: int = mini(indice_bloque * preguntas_por_bloque, total)
-	while _resultados.size() < destino:
-		_resultados.append(true)
 	# Al pasar a Master, que no tiene puntos, el marcador se retira.
 	actual = -1 if destino >= total else destino
 	queue_redraw()
@@ -135,6 +127,6 @@ func _draw() -> void:
 
 
 func _color_punto(indice: int, color_bloque: Color) -> Color:
-	if indice >= _resultados.size():
+	if not _resultados.has(indice):
 		return COLOR_PENDIENTE
 	return color_bloque if _resultados[indice] else COLOR_FALLADA

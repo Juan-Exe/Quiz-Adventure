@@ -1,13 +1,20 @@
 import random
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
 from ..database import get_db
+from ..versiones import versionar
 
 router = APIRouter(prefix="/preguntas", tags=["preguntas"])
+
+def original_para(db,version,pregunta_id):
+    registro=db.get(models.PreguntaVersion,version)
+    if not registro or registro.contenido["id"]!=pregunta_id:
+        raise HTTPException(409,detail="La versión no corresponde a esta pregunta")
+    return registro.contenido
 
 
 @router.get("", response_model=list[schemas.Pregunta])
@@ -85,17 +92,11 @@ def pregunta_aleatoria(
         )
 
     pregunta = random.choice(candidatas)
+    version_id = versionar(db, pregunta)
+    original = db.get(models.PreguntaVersion,version_id).contenido
     return schemas.PreguntaParaJugar(
-        id=pregunta.id,
-        tema=pregunta.tema,
-        dificultad=pregunta.dificultad,
-        enunciado=pregunta.enunciado,
-        respuestas={
-            "a": pregunta.respuesta_a,
-            "b": pregunta.respuesta_b,
-            "c": pregunta.respuesta_c,
-            "d": pregunta.respuesta_d,
-        },
+        version=version_id, id=original["id"],tema=original["tema"],dificultad=original["dificultad"],
+        enunciado=original["enunciado"],respuestas=original["respuestas"],
     )
 
 
@@ -103,6 +104,9 @@ def pregunta_aleatoria(
 def responder_pregunta(
     pregunta_id: int, intento: schemas.RespuestaIntento, db: Session = Depends(get_db)
 ):
+    if intento.version:
+        original=original_para(db,intento.version,pregunta_id)
+        return schemas.ResultadoIntento(correcta=intento.opcion==original["correcta"],opcion_correcta=original["correcta"])
     pregunta = db.get(models.Pregunta, pregunta_id)
     if not pregunta:
         raise HTTPException(status_code=404, detail="Pregunta no encontrada")
@@ -110,6 +114,22 @@ def responder_pregunta(
     return schemas.ResultadoIntento(
         correcta=intento.opcion == pregunta.correcta,
         opcion_correcta=pregunta.correcta,
+    )
+
+
+@router.get("/{pregunta_id}/mitad", response_model=schemas.AyudaMitad)
+def ayuda_mitad(pregunta_id: int, version: str | None=Query(default=None,pattern=r"^[a-f0-9]{32}$"), db: Session = Depends(get_db)):
+    """Apoyo de 50/50 sin calificar un intento ni devolver la clave correcta."""
+    if version:
+        correcta=original_para(db,version,pregunta_id)["correcta"]
+    else:
+        pregunta = db.get(models.Pregunta, pregunta_id)
+        if not pregunta:
+            raise HTTPException(status_code=404, detail="Pregunta no encontrada")
+        correcta=pregunta.correcta
+    incorrectas = [opcion for opcion in "abcd" if opcion != correcta]
+    return schemas.AyudaMitad(
+        id=pregunta_id, opciones_eliminadas=random.sample(incorrectas, 2)
     )
 
 

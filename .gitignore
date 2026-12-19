@@ -55,3 +55,12 @@ backend/.pytest_cache/
 
 # Capturas de las pruebas de juego: material de trabajo, no del repo.
 /prueba/
+
+# Material personal para hoja de vida, no forma parte del codigo.
+/PERFIL_TECNICO.md
+/SABER_PRO_datos.txt
+*.pptx
+
+# Documentos personales y espacios de trabajo de esta máquina.
+/Certificado*.pdf
+/*.code-workspace

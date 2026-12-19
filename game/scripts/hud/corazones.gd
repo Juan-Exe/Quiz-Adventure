@@ -1,6 +1,7 @@
 @tool
 extends Control
-## Indicador de vida con los corazones del diseno.
+## Indicador de vida con los corazones del diseño, dibujados con geometría nativa.
+## El rediseño añade contornos negros, borde claro y bisel al relleno original.
 ##
 ## La silueta es un hexagono de seis vertices medidos sobre
 ## "Corazones.png" (958 x 802 px), expresados como fraccion del ancho
@@ -18,6 +19,11 @@ extends Control
 ##
 ## El corazon nunca se parte por la mitad ni pierde su contorno: lo
 ## que cambia es cuales de sus tres cuadrados siguen encendidos.
+
+const TRAZO := preload("res://scripts/hud/trazos_tienda.gd")
+var _recuperaciones: Dictionary = {}
+var _tweens_recuperacion: Dictionary = {}
+var _alfa_recuperacion := 1.0
 
 const COLOR_LLENO := Color("#C52424")
 ## El cuadro perdido es un gris azulado opaco, no el mismo rojo
@@ -81,6 +87,33 @@ const PERFIL: Array[Vector2] = [
 		cuadros = maxi(valor, 0)
 		queue_redraw()
 
+@export_group("Rediseño")
+@export_range(20.0,96.0,1.0) var ancho_corazon: float = ANCHO:
+	set(valor):
+		ancho_corazon=clampf(valor,20.0,96.0)
+		_actualizar_tamano()
+@export var color_relleno: Color = COLOR_LLENO:
+	set(valor):
+		color_relleno=valor
+		queue_redraw()
+@export var color_borde_claro := Color("e1f5ec"):
+	set(valor):
+		color_borde_claro=valor
+		queue_redraw()
+@export var color_borde_oscuro := Color.BLACK:
+	set(valor):
+		color_borde_oscuro=valor
+		queue_redraw()
+
+func _escala_redisenio() -> float:
+	return ancho_corazon/ANCHO
+
+func _margen_redisenio() -> float:
+	return 12.0*_escala_redisenio()
+
+func _paso_corazon() -> float:
+	return ancho_corazon+2.0*_margen_redisenio()+ancho_corazon*RAZON_HUECO
+
 
 ## Desplazamiento de cada corazon mientras dura su sacudida.
 var _sacudida: Dictionary = {}
@@ -95,6 +128,10 @@ func _ready() -> void:
 
 
 func configurar(maximos: int, cuadros_actuales: int) -> void:
+	for tween in _tweens_recuperacion.values():
+		if tween.is_valid():tween.kill()
+	_tweens_recuperacion.clear()
+	_recuperaciones.clear()
 	corazones_maximos = maximos
 	cuadros = cuadros_actuales
 	_sacudida.clear()
@@ -107,6 +144,28 @@ func actualizar(cuadros_actuales: int) -> void:
 	cuadros = cuadros_actuales
 	if cuadros_actuales < antes:
 		_animar_golpe(antes, cuadros_actuales)
+	elif cuadros_actuales > antes:
+		_animar_recuperacion(antes,cuadros_actuales)
+
+
+func _animar_recuperacion(antes: int, ahora: int) -> void:
+	for indice in range(floori(antes/3.0),mini(corazones_maximos,ceili(ahora/3.0))):
+		if _tweens_recuperacion.has(indice):_tweens_recuperacion[indice].kill()
+		_recuperaciones[indice]={"avance":0.0,"nuevo":antes<=indice*3}
+		var tween:=create_tween()
+		_tweens_recuperacion[indice]=tween
+		tween.tween_method(_fijar_recuperacion.bind(indice),0.0,1.0,0.62)
+		tween.tween_callback(_terminar_recuperacion.bind(indice))
+
+func _fijar_recuperacion(valor: float, indice: int) -> void:
+	if _recuperaciones.has(indice):
+		_recuperaciones[indice].avance=valor
+		queue_redraw()
+
+func _terminar_recuperacion(indice: int) -> void:
+	_recuperaciones.erase(indice)
+	_tweens_recuperacion.erase(indice)
+	queue_redraw()
 
 
 ## Reacciona al golpe: sacude el corazon afectado y, si alguno quedo
@@ -163,9 +222,9 @@ func _fijar_destello(valor: float, indice: int) -> void:
 
 ## Lanza los tres cuadros del corazon que acaba de vaciarse.
 func _estallar(indice: int) -> void:
-	var alto := ANCHO * RAZON_ALTO
-	var paso := ANCHO + ANCHO * RAZON_HUECO
-	var base := Vector2(indice * paso + ANCHO * 0.5, alto * RAZON_HOMBROS)
+	var alto := ancho_corazon * RAZON_ALTO
+	var margen:=_margen_redisenio()
+	var base := Vector2(indice * _paso_corazon() + margen + ancho_corazon * 0.5, margen + alto * RAZON_HOMBROS)
 	# Las tres esquirlas salen en abanico hacia arriba, no en todas
 	# direcciones: queda mas contenido y no invade la fila vecina.
 	var direcciones := [
@@ -190,14 +249,14 @@ func _estallar(indice: int) -> void:
 
 func _actualizar_tamano() -> void:
 	custom_minimum_size = Vector2(
-		corazones_maximos * ANCHO + maxi(corazones_maximos - 1, 0) * (ANCHO * RAZON_HUECO),
-		ANCHO * RAZON_ALTO
+		corazones_maximos * (ancho_corazon+2.0*_margen_redisenio()) + maxi(corazones_maximos - 1, 0) * (ancho_corazon * RAZON_HUECO),
+		ancho_corazon * RAZON_ALTO+2.0*_margen_redisenio()
 	)
 	queue_redraw()
 
 
 func _draw() -> void:
-	var paso := ANCHO + ANCHO * RAZON_HUECO
+	var paso := _paso_corazon()
 	for i in corazones_maximos:
 		# Cuadros vivos de este corazon, de 0 a 3. El ultimo corazon de
 		# la fila es el primero en vaciarse.
@@ -207,19 +266,29 @@ func _draw() -> void:
 		if vivos <= 0:
 			continue
 		# La sacudida desplaza solo al corazon golpeado.
-		var desvio: float = _sacudida.get(i, 0.0)
-		_dibujar_corazon(Vector2(i * paso + desvio, 0.0), vivos, i)
-
+		var desvio: float = _sacudida.get(i, 0.0)*_escala_redisenio()
+		var origen:=Vector2(i*paso+desvio,0)+Vector2.ONE*_margen_redisenio()
+		_alfa_recuperacion=1.0
+		if _recuperaciones.has(i):
+			var t: float=_recuperaciones[i].avance
+			var nuevo: bool=_recuperaciones[i].nuevo
+			var escala:=lerpf(0.82 if nuevo else 1.0,1.0,t)+sin(PI*t)*0.12
+			var centro:=origen+Vector2(ancho_corazon,ancho_corazon*RAZON_ALTO)*0.5
+			_alfa_recuperacion=smoothstep(0.0,0.28,t) if nuevo else 1.0
+			draw_set_transform(centro*(1.0-escala)+Vector2(0,-4.0*_escala_redisenio()*sin(PI*t)),0,Vector2.ONE*escala)
+		_dibujar_corazon(origen,vivos,i)
+		draw_set_transform(Vector2.ZERO)
+	_alfa_recuperacion=1.0
 	_dibujar_esquirlas()
 
 
 ## Restos del corazon que acaba de romperse, alejandose y apagandose.
 func _dibujar_esquirlas() -> void:
-	var lado := ANCHO * 0.3
+	var lado := ancho_corazon * 0.3
 	for e in _esquirlas:
 		var avance: float = e["avance"]
-		var centro: Vector2 = e["centro"] + e["dir"] * ESQUIRLA_DISTANCIA * avance
-		var color := COLOR_LLENO
+		var centro: Vector2 = e["centro"] + e["dir"] * ESQUIRLA_DISTANCIA * avance * _escala_redisenio()
+		var color := color_relleno
 		color.a = 1.0 - avance
 		# Encogen conforme se alejan, para que el estallido se cierre.
 		_poligono_suave(_rombo(centro, lado * (1.0 - avance * 0.55)), color)
@@ -227,34 +296,41 @@ func _dibujar_esquirlas() -> void:
 
 func _dibujar_corazon(origen: Vector2, vivos: int, indice: int = -1) -> void:
 	var silueta := _silueta(origen)
+	var escala:=_escala_redisenio()
+	for capa in [[6.0,color_borde_oscuro],[4.2,color_borde_claro],[2.2,color_borde_oscuro]]:
+		for forma in Geometry2D.offset_polygon(silueta,float(capa[0])*escala,Geometry2D.JOIN_MITER):
+			_poligono_suave(forma,capa[1])
+	var interiores:=Geometry2D.offset_polygon(silueta,-1.2*escala,Geometry2D.JOIN_MITER)
 
 	# Justo tras el golpe el corazon aclara un instante, para que el
 	# impacto se note aunque el cuadro perdido sea pequeno.
 	var brillo: float = _destello.get(indice, 0.0)
-	var rojo := COLOR_LLENO if brillo <= 0.0 else COLOR_LLENO.lerp(COLOR_DESTELLO, brillo)
+	var rojo := color_relleno if brillo <= 0.0 else color_relleno.lerp(COLOR_DESTELLO, brillo)
 
 	# El contorno se dibuja siempre completo y encima se apagan los
 	# cuadros perdidos. Pintar al reves, repintando en rojo lo que
 	# sigue vivo, no servia: las piezas se solapan entre si y el cuerpo
 	# volvia a cubrir el lobulo que acababa de caer.
-	_poligono_suave(silueta, rojo)
+	_poligono_suave(silueta, rojo.darkened(0.25))
+	for interior in interiores:
+		_relleno_recuperacion(interior,rojo)
 	if vivos >= CUADROS_POR_CORAZON:
 		return
 
-	var y_hombros := origen.y + ANCHO * RAZON_ALTO * RAZON_HOMBROS
+	var y_hombros := origen.y + ancho_corazon * RAZON_ALTO * RAZON_HOMBROS
 
 	# Los tres cuadrados girados del diseno, medidos sobre los archivos
 	# "Perdida de corazon *.png": los dos de arriba, centrados en la
 	# linea de hombros a un tercio y dos tercios del ancho, forman los
 	# lobulos y la V; el de abajo, centrado y mas bajo, cierra la punta.
-	var alto := ANCHO * RAZON_ALTO
-	var lado := ANCHO * 0.666
-	var sup_izq := _rombo(Vector2(origen.x + ANCHO * 0.332, y_hombros), lado)
-	var sup_der := _rombo(Vector2(origen.x + ANCHO * 0.667, y_hombros), lado)
+	var alto := ancho_corazon * RAZON_ALTO
+	var lado := ancho_corazon * 0.666
+	var sup_izq := _rombo(Vector2(origen.x + ancho_corazon * 0.332, y_hombros), lado)
+	var sup_der := _rombo(Vector2(origen.x + ancho_corazon * 0.667, y_hombros), lado)
 	# El cuadro inferior se alarga un pelo para que su vertice alcance
 	# la punta del contorno y no quede un pixel apagado ahi.
 	var inferior := _rombo(
-		Vector2(origen.x + ANCHO * 0.5, origen.y + alto * 0.602), lado * 1.02
+		Vector2(origen.x + ancho_corazon * 0.5, origen.y + alto * 0.602), lado * 1.02
 	)
 
 	# Primero se apaga todo el corazon y despues se repintan en rojo los
@@ -262,7 +338,9 @@ func _dibujar_corazon(origen: Vector2, vivos: int, indice: int = -1) -> void:
 	# derecho y el izquierdo encima de todos. Ese solapamiento es el que
 	# da los bordes en diagonal del diseno; apagar las piezas una a una
 	# dejaba el corte demasiado a la izquierda en la linea de hombros.
-	_poligono_suave(silueta, COLOR_HERIDO)
+	_poligono_suave(silueta, COLOR_HERIDO.darkened(0.25))
+	for interior in interiores:
+		_relleno_recuperacion(interior,COLOR_HERIDO)
 
 	var encendidos: Array = []
 	match vivos:
@@ -281,7 +359,10 @@ func _dibujar_corazon(origen: Vector2, vivos: int, indice: int = -1) -> void:
 			# Sin repasar el contorno: estas piezas van por dentro del
 			# corazon y la linea sobresalia de la silueta, dejando un
 			# saliente rojo fuera de la figura.
-			draw_colored_polygon(trozo, rojo)
+			_relleno_recuperacion(trozo, rojo.darkened(0.25))
+		for interior in interiores:
+			for trozo in Geometry2D.intersect_polygons(pieza,interior):
+				_relleno_recuperacion(trozo,rojo)
 
 
 ## Rellena un poligono y repasa su contorno con una linea suavizada.
@@ -293,17 +374,21 @@ func _dibujar_corazon(origen: Vector2, vivos: int, indice: int = -1) -> void:
 func _poligono_suave(puntos: PackedVector2Array, color: Color) -> void:
 	if puntos.size() < 3:
 		return
-	draw_colored_polygon(puntos, color)
-	var contorno := puntos.duplicate()
-	contorno.append(puntos[0])
-	draw_polyline(contorno, color, GROSOR_CONTORNO, true)
+	_relleno_recuperacion(puntos, color)
+	color.a*=_alfa_recuperacion
+	TRAZO.linea(self,puntos,color,GROSOR_CONTORNO*_escala_redisenio())
+
+
+func _relleno_recuperacion(puntos: PackedVector2Array, color: Color) -> void:
+	color.a*=_alfa_recuperacion
+	draw_colored_polygon(puntos,color)
 
 
 func _silueta(origen: Vector2) -> PackedVector2Array:
-	var alto := ANCHO * RAZON_ALTO
+	var alto := ancho_corazon * RAZON_ALTO
 	var puntos := PackedVector2Array()
 	for p in PERFIL:
-		puntos.append(origen + Vector2(p.x * ANCHO, p.y * alto))
+		puntos.append(origen + Vector2(p.x * ancho_corazon, p.y * alto))
 	return puntos
 
 
