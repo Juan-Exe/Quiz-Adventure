@@ -1,5 +1,26 @@
 extends Control
 
+const Cuenta := preload("res://scripts/acceso.gd")
+const Progreso := preload("res://scripts/checkpoint_cuenta.gd")
+var _guardando_cuenta := false
+
+func _con_cuenta() -> bool:
+	return not Cuenta.token.is_empty() and Cuenta.origen == base_url
+
+func _guardar_en_cuenta(datos: Dictionary) -> bool:
+	if not Guardado.validar(datos):
+		Progreso.error = "Checkpoint inválido. Se conserva el guardado anterior."
+		return false
+	_guardando_cuenta = true
+	_guardado_listo = false
+	_estado_guardado("Guardando en tu cuenta…")
+	# Reiniciar puede haber interrumpido el envío del resultado anterior.
+	if Progreso.revision == 0:
+		await preload("res://scripts/resultados_perfil.gd").sincronizar(self)
+	var ok := await Progreso.enviar(self, base_url, Cuenta.token, _sesion, datos)
+	_guardando_cuenta = false
+	return ok
+
 @export var base_url: String = "http://127.0.0.1:8000"
 @export var ruta_guardado: String = "user://checkpoint_v1.json"
 @export var recuperar_checkpoint: bool = false
@@ -100,7 +121,8 @@ var tienda := Tienda.new()
 @onready var checkpoint: Panel = $Checkpoint
 @onready var titulo_checkpoint: Label = $Checkpoint/Ventana/Contenido/Titulo
 @onready var destino_checkpoint: Label = $Checkpoint/Ventana/Contenido/Destino
-@onready var continuar_checkpoint: Button = $Checkpoint/Ventana/Contenido/Continuar
+@onready var continuar_checkpoint: Button = $Checkpoint/Ventana/Contenido/Acciones/Continuar
+@onready var menu_checkpoint: Button = $Checkpoint/Ventana/Contenido/Acciones/Menu
 @onready var vista_tienda: ScrollContainer = $Checkpoint/Ventana/Contenido/Tienda
 @onready var barra_comodines: HBoxContainer = $CapaVida/Comodines
 @onready var estado_comodin: Label = $CapaVida/EstadoComodin
@@ -204,6 +226,10 @@ var vista_resultados: Control
 
 
 func _ready() -> void:
+	if get_tree().current_scene == self and not _con_cuenta():
+		hide()
+		_volver_al_menu.call_deferred()
+		return
 	_preparar_botones_tienda()
 	saldo_label.add_theme_font_override("font",get_theme_font("font","Button"))
 	# El contenido de la escena sirve de referencia en el editor, no de
@@ -232,6 +258,7 @@ func _ready() -> void:
 	$Recuperacion/Menu.pressed.connect(_volver_al_menu)
 	$PantallaFin/Menu.pressed.connect(_volver_al_menu)
 	$PantallaFin/Reiniciar.pressed.connect(_reiniciar_partida)
+	menu_checkpoint.pressed.connect(_salir_checkpoint)
 	continuar_checkpoint.pressed.connect(_continuar_checkpoint)
 	$Checkpoint/Ventana/Contenido/Finalizar.pressed.connect(_finalizar_sin_master)
 	$Checkpoint/Ventana/Contenido/ReintentarGuardado.pressed.connect(_guardar_checkpoint)
@@ -490,6 +517,7 @@ func _registrar_historial(motivo: String) -> void:
 	if _pregunta_snapshot.get("version","").length()!=32:
 		return
 	_historial.append({"orden":respondidas_totales,"pregunta":_pregunta_snapshot.duplicate(true),
+		"rapida": tiempo_restante >= reglas.umbral_segundos(),
 		"seleccion":OPCIONES[indice_elegido_actual] if indice_elegido_actual>=0 else "",
 		"motivo":motivo,"tiempo":snappedf(clampf(reglas.LIMITE_TIEMPO-tiempo_restante,0,150),0.001),
 		"comodines":_comodines_turno.duplicate(),"descartadas":_descartadas_turno.duplicate(true)})
@@ -832,7 +860,23 @@ func _volver_al_menu() -> void:
 func _reiniciar_partida() -> void:
 	if not partida_terminada or _saliendo_escena:
 		return
+	if not _con_cuenta():
+		_volver_al_menu()
+		return
 	_saliendo_escena = true
+	var consulta := HTTPRequest.new()
+	consulta.timeout = 8
+	consulta.max_redirects = 0
+	add_child(consulta)
+	var valida := false
+	if consulta.request(base_url + "/acceso/sesion", ["Authorization: Bearer " + Cuenta.token]) == OK:
+		var respuesta: Array = await consulta.request_completed
+		valida = respuesta[0] == HTTPRequest.RESULT_SUCCESS and respuesta[1] == 200
+	consulta.queue_free()
+	if not valida or not _con_cuenta():
+		_saliendo_escena = false
+		_volver_al_menu()
+		return
 	var siguiente: Control = load("res://scenes/combate.tscn").instantiate()
 	siguiente.base_url = base_url
 	siguiente.ruta_guardado = ruta_guardado
@@ -1209,7 +1253,7 @@ func _anunciar_bloque_completado() -> void:
 
 func _preparar_botones_tienda() -> void:
 	var marco:=preload("res://scripts/hud/marco_panel_tienda.gd")
-	for boton in [continuar_checkpoint,$Checkpoint/Ventana/Contenido/Finalizar]:
+	for boton in [continuar_checkpoint,menu_checkpoint,$Checkpoint/Ventana/Contenido/Finalizar]:
 		var contorno:=marco.new()
 		contorno.variante=1
 		contorno.show_behind_parent=true
@@ -1254,6 +1298,11 @@ func _abrir_checkpoint(siguiente: String) -> void:
 	_guardar_checkpoint()
 	continuar_checkpoint.grab_focus()
 	create_tween().tween_property(checkpoint, "modulate:a", 1.0, 0.25)
+
+
+func _salir_checkpoint() -> void:
+	if _checkpoint_activo and _guardado_listo and not _guardando_cuenta and _compra_pendiente.is_empty() and not partida_terminada:
+		_volver_al_menu()
 
 
 func _continuar_checkpoint() -> void:
@@ -1314,13 +1363,20 @@ func _datos_checkpoint() -> Dictionary:
 
 
 func _guardar_checkpoint() -> void:
-	if not _checkpoint_activo or partida_terminada:
+	if _guardando_cuenta or not _checkpoint_activo or partida_terminada:
+		return
+	if _con_cuenta() and Progreso.requiere_menu:
+		_volver_al_menu()
 		return
 	if not _compra_pendiente.is_empty():
 		_confirmar_compra_pendiente()
 		return
 	var guardado := Guardado.new(ruta_guardado)
-	_guardado_listo = guardado.guardar(_datos_checkpoint())
+	if _con_cuenta():
+		_guardado_listo = await _guardar_en_cuenta(_datos_checkpoint())
+		guardado.error = Progreso.error
+	else:
+		_guardado_listo = guardado.guardar(_datos_checkpoint())
 	_estado_guardado("Progreso guardado" if _guardado_listo else guardado.error)
 
 
@@ -1330,11 +1386,16 @@ func _estado_guardado(mensaje: String) -> void:
 	estado.text = mensaje
 	estado.add_theme_color_override("font_color", Color("a8d8c8") if _guardado_listo else Color("df9aa7"))
 	continuar_checkpoint.disabled = not _guardado_listo
-	$Checkpoint/Ventana/Contenido/ReintentarGuardado.visible = not _guardado_listo
+	menu_checkpoint.disabled = not _guardado_listo
+	menu_checkpoint.visible = not (_con_cuenta() and Progreso.requiere_menu)
+	$Checkpoint/Ventana/Contenido/ReintentarGuardado.visible = not _guardado_listo and not _guardando_cuenta
 	$Checkpoint/Ventana/Contenido/ReintentarGuardado.text = "Reintentar compra" if not _compra_pendiente.is_empty() else "Reintentar guardado"
 	$Checkpoint/Ventana/Contenido/Finalizar.disabled = not _guardado_listo
 	_refrescar_tienda()
-	if not _guardado_listo:
+	if not _guardado_listo and not _guardando_cuenta:
+		if _con_cuenta() and Progreso.requiere_menu:
+			estado.text = Progreso.error
+			$Checkpoint/Ventana/Contenido/ReintentarGuardado.text = "Volver al menú"
 		$Checkpoint/Ventana/Contenido/ReintentarGuardado.grab_focus()
 
 
@@ -1361,11 +1422,14 @@ func _confirmar_compra_pendiente() -> void:
 	for campo in ["inventario", "economia", "vida"]:
 		datos[campo] = _compra_pendiente[campo]
 	var guardado := Guardado.new(ruta_guardado)
-	_guardado_listo = guardado.guardar(datos)
+	if _con_cuenta():
+		_guardado_listo = await _guardar_en_cuenta(datos)
+	else:
+		_guardado_listo = guardado.guardar(datos)
 	if not _guardado_listo:
-		_estado_guardado("Compra sin confirmar. No se descontaron monedas. Reintenta para guardarla.")
+		_estado_guardado("Compra sin confirmar. Reintenta para verificarla sin volver a pagar.")
 		return
-	# El archivo ya contiene el producto y su cobro como una sola transacción.
+	# El guardado confirmado ya contiene el producto y su cobro.
 	var id: String = _compra_pendiente.id
 	economia.restaurar(_compra_pendiente.economia)
 	tienda.restaurar(_compra_pendiente.inventario)
@@ -1383,7 +1447,10 @@ func _confirmar_compra_pendiente() -> void:
 
 func _recuperar_checkpoint() -> bool:
 	var guardado := Guardado.new(ruta_guardado)
-	var d := guardado.cargar()
+	var d := Progreso.datos.duplicate(true) if _con_cuenta() else guardado.cargar()
+	if _con_cuenta() and (not Progreso.disponible or not Guardado.validar(d)):
+		guardado.error = "Vuelve a consultar el progreso de tu cuenta."
+		d = {}
 	if d.is_empty():
 		_mostrar_error("No se pudo recuperar el checkpoint. " + guardado.error + " Vuelve al menú para iniciar una nueva aventura.", "guardado")
 		return false
@@ -1443,9 +1510,11 @@ func _victoria() -> void:
 
 func _cerrar_partida(tipo: String) -> bool:
 	var guardado := Guardado.new(ruta_guardado)
-	if not guardado.descartar():
+	if not _con_cuenta() and not guardado.descartar():
 		_mostrar_error("No se pudo cerrar el progreso guardado. Reintenta para evitar recuperar una partida terminada.", "cierre_" + tipo)
 		return false
+	if _con_cuenta():
+		Progreso.limpiar()
 	partida_terminada = true
 	_desenlace=tipo
 	cronometro_activo = false
@@ -1473,6 +1542,8 @@ func _mostrar_pantalla_fin(titulo: String, detalle: String, color: Color) -> voi
 	vista_resultados=preload("res://scripts/hud/resultados.gd").new()
 	pantalla_fin.add_child(vista_resultados)
 	vista_resultados.mostrar(self,titulo,detalle)
+	if partida_terminada:
+		preload("res://scripts/resultados_perfil.gd").registrar(self)
 	pantalla_fin.show()
 	if titulo=="VICTORIA":
 		vista_resultados.hide()

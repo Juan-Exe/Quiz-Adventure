@@ -8,6 +8,9 @@ from fastapi.staticfiles import StaticFiles
 from . import models
 from .database import engine
 from .routes import preguntas
+from .checkpoints import router as checkpoint_router
+from .perfil import router as perfil_router
+from .acceso import router as acceso_router
 from .tutor import router as tutor_router
 
 models.Base.metadata.create_all(bind=engine)
@@ -22,6 +25,9 @@ app.add_middleware(
 )
 
 app.include_router(preguntas.router)
+app.include_router(acceso_router)
+app.include_router(perfil_router)
+app.include_router(checkpoint_router)
 app.include_router(tutor_router)
 
 STATIC_DIR = Path(__file__).parent / "static"

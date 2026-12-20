@@ -22,23 +22,25 @@ func probar() -> void:
 	menu.Guardado.new(menu.ruta_guardado).descartar()
 	root.add_child(menu)
 	current_scene = menu
-	menu._on_jugar_pressed()
-	menu._on_jugar_pressed()
+	revisar("Sin sesión se ocultan Jugar y Continuar", not menu.caja.get_node("BotonJugar").visible and not menu.caja.get_node("BotonContinuar").visible)
+	await menu._on_jugar_pressed()
+	menu._nueva_partida()
+	await menu._continuar()
+	menu._abrir_combate(false)
 	await process_frame
-	var g: Control = current_scene
-	revisar("Doble Jugar abre un solo combate",cantidad("res://scenes/combate.tscn") == 1)
+	revisar("Sin sesión no se abre combate", current_scene == menu and cantidad("res://scenes/combate.tscn") == 0)
+	menu.queue_free()
+	await process_frame
+	var g = load("res://scenes/combate.tscn").instantiate()
+	g.ruta_guardado = "user://test_checkpoint_navegacion.json"
+	g.base_url = "http://127.0.0.1:8002"
+	root.add_child(g)
+	current_scene = g
 	g.partida_terminada = true
 	g._reiniciar_partida()
 	g._reiniciar_partida()
 	await process_frame
-	g = current_scene
-	revisar("Doble Reiniciar abre un solo combate",cantidad("res://scenes/combate.tscn") == 1)
-	revisar("Reinicio conserva configuracion aislada",g.base_url == "http://127.0.0.1:8002" and g.ruta_guardado == "user://test_checkpoint_navegacion.json")
-	revisar("Reinicio tiene estado limpio",g.puntaje == 0 and g.saldo_compra == 0 and g.unidades_vida == 9 and g.respondidas_totales == 0 and not g.recuperar_checkpoint)
-	g._volver_al_menu()
-	g._volver_al_menu()
-	await process_frame
-	revisar("Doble Menu abre un solo menu",cantidad("res://scenes/main_menu.tscn") == 1)
+	revisar("Sin sesión reiniciar vuelve al menú", cantidad("res://scenes/main_menu.tscn") == 1 and cantidad("res://scenes/combate.tscn") == 0)
 	current_scene.queue_free()
 	await process_frame
 	print("NAVEGACION_COMPROBACIONES=%d FALLOS=%d" % [total, errores])

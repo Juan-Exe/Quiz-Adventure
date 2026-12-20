@@ -666,12 +666,32 @@ theme_override_font_sizes/font_size = 22
 horizontal_alignment = 1
 autowrap_mode = 3
 
-[node name="Continuar" type="Button" parent="Checkpoint/Ventana/Contenido"]
+[node name="Acciones" type="HBoxContainer" parent="Checkpoint/Ventana/Contenido"]
+layout_mode = 2
+theme_override_constants/separation = 32
+alignment = 1
+
+[node name="Continuar" type="Button" parent="Checkpoint/Ventana/Contenido/Acciones"]
 custom_minimum_size = Vector2(225, 50)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 24
-text = "Continuar a Media"
+text = "Continuar"
+
+theme_override_styles/normal = SubResource("StyleBoxFlat_checkpoint")
+theme_override_styles/hover = SubResource("StyleBoxFlat_checkpoint")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_checkpoint")
+theme_override_styles/focus = SubResource("StyleBoxFlat_checkpoint")
+theme_override_colors/font_color = Color(0.2235, 0.2784, 0.2784, 1)
+theme_override_colors/font_hover_color = Color(0.25, 0.37, 0.38, 1)
+
+[node name="Menu" type="Button" parent="Checkpoint/Ventana/Contenido/Acciones"]
+custom_minimum_size = Vector2(225, 50)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 24
+text = "Volver al menú"
+tooltip_text = "Retoma esta partida desde Continuar en el menú."
 
 theme_override_styles/normal = SubResource("StyleBoxFlat_checkpoint")
 theme_override_styles/hover = SubResource("StyleBoxFlat_checkpoint")

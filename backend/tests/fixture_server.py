@@ -15,6 +15,9 @@ from sqlalchemy.pool import StaticPool
 from app.database import Base, get_db
 from app.models import Pregunta
 from app.routes.preguntas import router
+from app.checkpoints import router as checkpoint_router
+from app.perfil import router as perfil_router
+from app.acceso import router as acceso_router
 from app.tutor import router as tutor_router, get_generador
 
 class TutorSimulado:
@@ -49,6 +52,9 @@ def crear_fixture(generador=None):
 
     app.dependency_overrides[get_db] = sesion_prueba
     app.include_router(router)
+    app.include_router(acceso_router)
+    app.include_router(perfil_router)
+    app.include_router(checkpoint_router)
     app.include_router(tutor_router)
     tutor=generador if generador is not None else TutorSimulado()
     app.dependency_overrides[get_generador]=lambda:tutor
@@ -56,6 +62,14 @@ def crear_fixture(generador=None):
 
     @app.middleware("http")
     async def simular_fallo(request, call_next):
+        if request.url.path.startswith("/checkpoint/") and request.method == "PUT":
+            if estado["modo"] == "checkpoint_interrumpido":
+                return JSONResponse({}, status_code=503)
+            if estado["modo"] == "checkpoint_sin_acuse":
+                await call_next(request)
+                return JSONResponse({}, status_code=503)
+        if request.url.path == "/perfil/resultados" and estado["modo"] == "offline":
+            return JSONResponse({}, status_code=503)
         if request.url.path.startswith("/tutor"):
             if estado["modo"]=="tutor_no_config":
                 return JSONResponse({"disponible":False} if request.url.path.endswith("/estado") else {"detail":"Tutor no disponible"},status_code=200 if request.url.path.endswith("/estado") else 503)
@@ -87,7 +101,7 @@ def crear_fixture(generador=None):
 
     @app.post("/_test/estado/{modo}")
     def cambiar_estado(modo: str):
-        assert modo in ("normal", "offline", "sin_respuesta", "json_invalido", "largo", "vacio", "parcial", "sin_alternativa", "tutor_no_config", "tutor_offline", "tutor_json")
+        assert modo in ("checkpoint_interrumpido", "checkpoint_sin_acuse", "normal", "offline", "sin_respuesta", "json_invalido", "largo", "vacio", "parcial", "sin_alternativa", "tutor_no_config", "tutor_offline", "tutor_json")
         estado["modo"] = modo
         if modo == "largo":
             with session() as db:

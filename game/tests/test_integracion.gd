@@ -194,9 +194,10 @@ func probar() -> void:
 	revisar("El mismo gasto no se duplica",g.tienda.inventario.mitad.disponibles==1 and g.saldo_compra==21)
 	g._volver_al_menu()
 	await esperar(func():return current_scene.scene_file_path=="res://scenes/main_menu.tscn","menu con compra confirmada")
-	var menu_compra: Control=current_scene
-	menu_compra.get_node("CenterContainer/VBoxContainer/BotonContinuar").pressed.emit()
-	g=current_scene
+	revisar("Sin cuenta se oculta BotonContinuar", not current_scene.caja.get_node("BotonContinuar").visible)
+	current_scene.queue_free()
+	await process_frame
+	await nuevo(true)
 	await esperar(func():return g._checkpoint_activo,"recuperacion de compra desde menu")
 	revisar("Compra recuperada conserva producto y cobro",g.saldo_compra==21 and g.puntaje==25 and g.tienda.inventario.mitad.disponibles==1)
 	revisar("Recuperar conserva el icono comprado y mantiene limpio el HUD de la tienda",not g.barra_comodines.visible and g.barra_comodines.cantidades.mitad.cantidad.text=="1" and g.barra_comodines.cantidades.keys().all(func(id_comodin):return g.barra_comodines.cantidades[id_comodin].pieza.visible==(id_comodin=="mitad")))
@@ -237,14 +238,10 @@ func probar() -> void:
 	# Cerrar a mitad de bloque recupera únicamente el checkpoint anterior.
 	g._volver_al_menu()
 	await esperar(func():return current_scene.scene_file_path=="res://scenes/main_menu.tscn","menu con checkpoint")
-	var menu: Control=current_scene
-	g=null
-	revisar("Menu ofrece continuar con checkpoint valido",menu.get_node("CenterContainer/VBoxContainer/BotonContinuar").visible)
-	menu.get_node("CenterContainer/VBoxContainer/BotonJugar").pressed.emit()
-	revisar("Nueva partida pide confirmar descarte",menu.get_node("ConfirmarNueva").visible)
-	menu.get_node("ConfirmarNueva").hide()
-	menu.get_node("CenterContainer/VBoxContainer/BotonContinuar").pressed.emit()
-	g=current_scene
+	revisar("Sin cuenta se oculta BotonJugar", not current_scene.caja.get_node("BotonJugar").visible)
+	current_scene.queue_free()
+	await process_frame
+	await nuevo(true)
 	await esperar(func():return g._checkpoint_activo,"recuperacion desde menu")
 	revisar("Recuperar restaura el checkpoint sin sumar estado anterior",g.respondidas_totales==5 and g.puntaje==15 and g.saldo_compra==15 and g.unidades_vida==8 and g.dificultad_actual=="facil")
 	revisar("Recuperar conserva puntos rojos y exclusiones",g.indicador_progreso._resultados.get(4)==false and g.ya_usadas_por_combo.size()>0)
@@ -275,9 +272,9 @@ func probar() -> void:
 	await responder(1)
 	revisar("Derrota Master exige nueva partida",g.partida_terminada and g.unidades_vida==0 and g.Guardado.new(g.ruta_guardado).cargar().is_empty())
 	g.get_node("PantallaFin/Reiniciar").pressed.emit()
-	g=current_scene
-	await esperar(lista,"reiniciar con boton real")
-	revisar("Volver a jugar reinicia estado y conserva servidor y ruta de guardado",g.base_url==API and g.ruta_guardado=="user://test_checkpoint_integracion.json" and g.respondidas_totales==0 and g.unidades_vida==9 and g.saldo_compra==0 and not g.recuperar_checkpoint)
+	await esperar(func():return current_scene.scene_file_path.ends_with("main_menu.tscn"), "reiniciar requiere cuenta")
+	current_scene.queue_free()
+	await process_frame
 	await modo("offline")
 	await nuevo()
 	await esperar(func():return g.recuperacion.visible,"carga inicial sin servidor")

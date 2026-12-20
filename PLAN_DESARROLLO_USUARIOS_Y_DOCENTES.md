@@ -32,8 +32,10 @@ La primera vez que Brian o Valentina interactúen con el proyecto, el asistente 
 
 | Persona | Preparación de su PC | Evidencia pendiente |
 | --- | --- | --- |
-| Brian | Pendiente de acompañamiento y verificación individual. | Herramientas, API, cuatro niveles con preguntas y partida local con respuesta. |
+| Brian (Brayan) | Verificada el 20/12/2026 en Windows 11 Pro x64, revisión de97bbc. Git 2.51.0, Python 3.10.11, entorno nuevo, Docker Desktop 4.103.0, Compose 5.8.1 y Godot 4.7.1 Compatibility. | Gemini pendiente por falta de clave local. No se consultó al proveedor. |
 | Valentina | Pendiente de acompañamiento y verificación individual. | Herramientas, API, cuatro niveles con preguntas y partida local con respuesta. |
+
+**Evidencia de Brayan (20/12/2026).** PostgreSQL 16 aceptó conexiones. Los scripts cargaron 30 preguntas iniciales y 10 Master. La API respondió OK, /docs devolvió HTTP 200 y el administrador mostró las 40 preguntas, diez por nivel. Con guardados aislados, F5 abrió el menú. Al pulsar Jugar y responder 7 a la pregunta sobre la moda, se conservaron tres vidas, se acreditaron cuatro monedas y apareció la pregunta del perímetro. Sin errores observados en el recorrido. Pasaron las 25 pruebas del backend en SQLite y las 163 comprobaciones de combate. El estado del tutor indicó que no está configurado.
 
 Actualizar este registro con sistema operativo, versiones, resultados y pendientes. Verificar Gemini por separado y señalar si falta la clave o si el proveedor no responde. No registrar secretos. Las pruebas en el equipo de Juan Diego no completan esta preparación individual.
 
@@ -42,8 +44,8 @@ Actualizar este registro con sistema operativo, versiones, resultados y pendient
 | Bloque | Estado registrado |
 | --- | --- |
 | Fase 0 | Completada según lo indicado por Juan Diego. |
-| Fase 1 — Brian | Pendiente. Es el siguiente bloque previsto. |
-| Fase 2 — Valentina | Pendiente; depende del cierre de la fase 1. |
+| Fase 1 — Brian | Completada. HU-01 a HU-04 e integración verificadas en el equipo de Brayan. |
+| Fase 2 — Valentina | Siguiente bloque. Pendiente de inicio. |
 | Fase 3, profesores — Valentina | Pendiente; depende del cierre de la fase 2. |
 | Fase 3, ranking — Brian | Pendiente; depende del cierre del bloque docente. |
 
@@ -78,6 +80,14 @@ Actualizar este estado y registrar el avance por historia al trabajar. Antes de 
 
 **Pruebas:** registro válido; correo duplicado; campos incompletos; contraseña incorrecta; cierre de sesión; intento de acceder a funciones protegidas sin autenticación.
 
+**Brayan · HU-01 verificada localmente el 20/12/2026.** El menú permite crear una cuenta, entrar, volver del combate y cerrar sesión. Se conserva Jugar como invitado. El servidor normaliza el correo y garantiza su unicidad. El registro admite solo estudiantes, rechaza campos extra y protege contraseñas de 8 a 128 caracteres con Argon2id. El token permanece en memoria del juego. El servidor conserva su huella y lo invalida al cerrar sesión o cumplirse 12 horas.
+
+- Archivos principales en backend: `app/acceso.py`, `app/main.py`, `requirements.txt` y `tests/{fixture_server,test_acceso,probar_acceso_godot}.py`. En Godot: `scenes/main_menu.tscn`, `scripts/main_menu.gd`, `scripts/acceso.gd` y `tests/test_acceso.gd`. Se reutilizan Crimson Pro, el marco de tienda y el acabado nativo.
+- Desde backend, tras instalar requirements.txt, ejecutar `python -m unittest discover -s tests -v` con el entorno virtual. Pasaron 30 pruebas, incluidas 5 de acceso. Se comprobaron altas, duplicados, campos incompletos, rechazo de permisos extra, credenciales erróneas, caducidad, revocación, acceso sin token y aislamiento entre dos cuentas.
+- Con el mismo entorno, `python -m tests.probar_acceso_godot <ruta_del_ejecutable_de_consola>` pasó 10 comprobaciones contra SQLite temporal. En Godot, las pruebas de navegación (5), combate (163) y guardado (28) pasaron sin fallos. Se revisaron visualmente menú y formulario a 1280 × 720.
+- PostgreSQL 16 verificó alta, inicio, consulta y cierre en una transacción revertida. Se confirmó la ausencia de la cuenta temporal. La API local rechazó la consulta anónima con HTTP 401 y conservó las 40 preguntas.
+- Alcance: se protegen la consulta y el cierre de sesión. El administrador local preexistente conserva sus permisos anteriores. Los archivos locales de invitado y estudiante se separan para evitar sobrescrituras. Quedan pendientes el perfil e historial (HU-02), los checkpoints validados por cuenta (HU-03) y el desempeño (HU-04).
+
 ### HU-02. Perfil e historial de partidas
 
 *Como estudiante, quiero consultar mis puntos y mis partidas anteriores para conocer mi progreso.*
@@ -92,6 +102,15 @@ Actualizar este estado y registrar el avance por historia al trabajar. Antes de 
 
 **Pruebas:** finalizar una partida; iniciar otra; cerrar y volver a entrar; consultar resultados anteriores; repetir el envío de un resultado y comprobar que no duplica los puntos.
 
+**Brayan · HU-02 verificada localmente el 20/12/2026.** Mi perfil muestra el total, la cantidad y cinco resultados por página con fecha de registro en UTC, desenlace, puntaje y ruta. Se conserva el acceso como invitado sin acreditar puntos. El cierre se envía después de los bonos. Si falla la conexión, el juego reintenta al abrir o actualizar el perfil de la misma cuenta.
+
+- La API valida la sesión, consulta las versiones originales y recalcula puntos en unidades de medio punto, vida, compras y bonos. El total se obtiene de las partidas finalizadas. La clave única de partida se conserva al recuperar el checkpoint. El reenvío idéntico devuelve el resultado previo. Un contenido distinto o una cuenta diferente recibe HTTP 409.
+- Backend: `app/perfil.py`, `app/main.py`, `tests/fixture_server.py`, `tests/test_perfil.py` y `tests/probar_acceso_godot.py`. Godot: `scenes/main_menu.tscn`, `scripts/{acceso,main_menu,perfil,combate,resultados_perfil}.gd` y `tests/test_perfil.gd`. Marco, tipografía, héroe y controles nativos compartidos.
+- En backend con el entorno virtual, `python -m unittest discover -s tests -v` pasó 34 pruebas. Se comprobaron derrota, salida sin Master, victoria perfecta, medios puntos, acceso, cuentas separadas, cierres inválidos y duplicados. PostgreSQL 16 confirmó 220 puntos por una victoria perfecta enviada dos veces. Se revirtió la transacción y se comprobó que no quedaron datos de prueba.
+- `python -m tests.probar_acceso_godot <ejecutable_de_consola> --perfil` pasó 14 comprobaciones con SQLite temporal. Simulación de turnos, compra, doble recuperación, caída del servidor y reintento, reenvío, nueva partida, cierre y reingreso conservaron un resultado de 15 puntos con 11 monedas. Sin la opción de perfil pasaron las 10 comprobaciones de acceso.
+- Regresión Godot sin fallos: combate 163, puntuación 45, guardado 28, tienda 42, umbral 113, navegación 5, tutor 19 y presentación final 10. Revisión visual del perfil a 1280 × 720 con siete resultados ficticios.
+- Límites: la fecha es la de recepción del cierre. El cliente aporta tiempos e identificador de partida. La validación de consistencia no certifica el reloj del dispositivo. Los historiales incompletos sin versiones suficientes no se acreditan. Quedan pendientes HU-03 (checkpoints por cuenta) y HU-04 (desempeño).
+
 ### HU-03. Checkpoints asociados al usuario
 
 *Como estudiante, quiero recuperar mi partida guardada para continuar desde el último checkpoint válido.*
@@ -105,6 +124,14 @@ Actualizar este estado y registrar el avance por historia al trabajar. Antes de 
 - Cambiar de cuenta no permite cargar el checkpoint de otro usuario.
 
 **Pruebas:** cerrar y recuperar una partida; repetir la recuperación; cambiar de cuenta; recuperar después de comprar una pista; perder toda la vida; simular una interrupción durante el guardado.
+
+**Brayan · HU-03 verificada localmente el 20/12/2026.** Cada estudiante tiene un checkpoint activo en PostgreSQL. La API obtiene el propietario de la sesión y comprueba las versiones de preguntas, vida, inventario, usos, compras y movimientos antes de confirmar. Cada revisión sustituye el estado completo en una transacción. Una repetición idéntica conserva la revisión y una escritura desactualizada se rechaza. El resultado y el cierre del checkpoint se confirman juntos. Al iniciar otra aventura se solicita confirmación antes de descartar el progreso activo.
+
+- Implementación en `backend/app/{checkpoints,perfil,main}.py` y `game/scripts/{checkpoint_cuenta,acceso,main_menu,combate}.gd`. Pruebas en `backend/tests/{fixture_server,test_checkpoints,probar_acceso_godot}.py` y `game/tests/{test_checkpoint_cuenta,test_perfil}.gd`.
+- Desde backend, con el entorno del proyecto, `python -m tests.probar_acceso_godot <ejecutable_de_consola> --checkpoint` ejecutó dos procesos de Godot con la misma base SQLite temporal y tutor simulado. Pasaron 7 comprobaciones de preparación y 14 de recuperación. Se interrumpió una compra antes de confirmarla y se simuló la pérdida de la respuesta después de confirmarla. El reintento cobró la pista una vez. Al reabrir Media se conservaron 7/9 de vida, 47 puntos, 37 monedas, 10 turnos y una pista disponible. Otra cuenta no vio Continuar. Tras usar la pista y guardar Difícil se recuperaron los 15 turnos y el uso, sin reponer la pista. La derrota en Master impidió continuar incluso tras volver a entrar.
+- `python -m unittest discover -s tests -v` pasó 38 pruebas, incluidas las 4 de checkpoints. Se rechazaron operaciones ajenas, revisiones anteriores y datos inválidos sin reemplazar el guardado confirmado. PostgreSQL 16 comprobó dos cuentas, reenvío, cierre y una única acreditación de 220 puntos. La transacción de prueba se revirtió y se verificó la ausencia de sus datos.
+- Regresión Godot sin fallos: acceso 10, perfil 14, combate 163, puntuación 45, guardado 28, tienda 42, umbral 113, navegación 5, tutor 19 y presentación final 10.
+- Alcance: los invitados conservan el guardado local. Los archivos anteriores de estudiante no se borran ni se importan automáticamente porque el servidor no puede verificar su propietario. Se recupera el último checkpoint confirmado, no el turno en curso. Si un cierre queda pendiente por falta de conexión, el equipo bloquea su recuperación local y el servidor confirma el cierre al sincronizar el resultado. Queda pendiente HU-04 y la integración final de la fase.
 
 ### HU-04. Registro del desempeño
 
@@ -123,6 +150,41 @@ Actualizar este estado y registrar el avance por historia al trabajar. Antes de 
 **Cierre de fase:** completar el recorrido registro → partida → checkpoint → recuperación → resultado → cierre de sesión, comprobando la separación de datos entre dos cuentas.
 
 **Entrega:** informar a Brian que la fase 1 terminó, documentar las pruebas y detenerse porque sigue Valentina con el CRUD de la fase 2.
+
+### Entrega de la fase 1 — Brayan, 20/12/2026
+
+Se verificaron el acceso (HU-01), el perfil con puntos e historial (HU-02), la recuperación por cuenta (HU-03) y el desempeño (HU-04).
+
+**HU-04 completada**
+
+- En `backend/app/desempeno.py`, `perfil.py` y `checkpoints.py` se guarda cada turno por partida y orden con pregunta, versión, competencia de la versión, dificultad, selección, resultado, milisegundos y comodines. El servidor valida el resultado y conserva la referencia al descarte sin penalizarlo. El cierre y la acreditación admiten reintentos sin duplicar datos.
+- En `game/scripts/resultados_perfil.gd`, `perfil.gd` y `desempeno.gd` se sincronizan los registros y se consultan desde Perfil → Ver desempeño. La API autenticada expone `GET /perfil/desempeno` y `POST /perfil/parciales`. Un historial parcial conserva solo los turnos conocidos y su envío no acredita puntos.
+
+**Evidencias locales**
+
+- Pasaron 43 pruebas del backend. En `backend/tests/test_desempeno.py` se verificaron versiones tras edición, reintentos, datos inválidos, separación de cuentas e historiales antiguos. Tras volver a iniciar sesión, un parcial con los turnos 2 y 5 de cinco conservó solo esos dos.
+- Godot 4.7.1 con `python -m tests.probar_acceso_godot` y la ruta del ejecutable de consola desde backend. Pasaron 10 comprobaciones de acceso, 18 con `--perfil` y 31 con `--checkpoint` en dos procesos. Casos en `game/tests/test_acceso.gd`, `test_perfil.gd` y `test_checkpoint_cuenta.gd`.
+- Registro, partida, checkpoint, reapertura, recuperación, resultado y cierre de sesión con dos cuentas aisladas. Se probó el tutor simulado y el cambio de pregunta en Master. La sustituta agotó el tiempo. Se registraron 14 aciertos, 2 errores y 1 tiempo agotado en 17 turnos, con un único resultado de 85 puntos. La otra cuenta quedó sin datos. Al volver a entrar, el checkpoint cerrado permaneció cerrado.
+- PostgreSQL local en una transacción de prueba revertida. Al reenviar 20 aciertos se conservaron 20 respuestas y 220 puntos una sola vez. Se verificó el aislamiento de la segunda cuenta y la ausencia de registros temporales tras la reversión.
+- Regresión Godot sin fallos. Combate 163, puntuación 45, guardado 28, tienda 42, umbral de tiempo 113, navegación 5, tutor 19, presentación final 10, comodines 37, comodines avanzados 43, rediseño de tienda 72 y respuestas animadas 27.
+
+**Entrega a Valentina**
+
+La fase 1 queda cerrada. La fase 2 deberá aportar el catálogo y asociar `competencia_id` a la versión de pregunta. Los registros sin clasificación quedan pendientes. Las pruebas con tutor simulado verifican el registro de uso. La disponibilidad del proveedor externo sigue sin comprobarse por falta de configuración. El CRUD, el bloque docente y el ranking quedan fuera de esta entrega.
+
+### Ajuste posterior de fase 1 — Sesión obligatoria y salida voluntaria
+
+Por solicitud de Brayan, se reemplaza el acceso de invitado descrito en los registros anteriores. Los guardados locales antiguos se conservan sin ofrecerlos en el menú. En `game/scripts/main_menu.gd` se exige sesión y se verifica el progreso con el servidor antes de jugar o continuar. En `game/scripts/combate.gd` se verifica la sesión al reiniciar. En `game/scenes/combate.tscn` el checkpoint ofrece Continuar y Volver al menú una vez confirmado el guardado. Volver conserva la sesión y la partida sin finalizarla. Se mantiene Finalizar aventura antes de Master.
+
+Pruebas aisladas de Godot sin fallos en el equipo de Brayan. Navegación 3, acceso 11, perfil 18, checkpoint por cuenta 36 e integración general 76. Se comprobó el bloqueo sin sesión y con sesión inválida, la salida y recuperación con 5 respuestas y 25 puntos, y el bloqueo de salida durante una compra sin confirmar.
+
+### Ajuste de HU-01 — Recordar una cuenta en Windows
+
+En `game/scripts/sesion_local.gd` y `acceso.gd` el juego recuerda una sola cuenta por perfil de Windows. DPAPI protege el token y el origen en user://. Se consulta la sesión al abrir, antes de habilitar la cuenta. El cierre borra el registro local incluso si falla la conexión. En ese caso el servidor puede conservar la sesión hasta su vencimiento. No se almacena la contraseña.
+
+En `backend/app/acceso.py` el inicio con `?recordar=true` dura 30 días desde la autenticación. Sin esa opción, o con el servidor anterior, dura 12 horas. El servidor local anterior seguía activo al realizar las pruebas. La nueva duración requiere reiniciarlo e iniciar sesión de nuevo.
+
+Pasaron 44 pruebas de backend y 73 comprobaciones aisladas de Godot (3 navegación, 13 acceso, 18 perfil y 39 checkpoint). Se verificaron dos procesos de Godot, restauración de la cuenta y del progreso, cambio de cuenta, rechazo de sesión inválida, cierre conectado y cierre local sin servidor.
 
 ## Fase 2. CRUD y clasificación de preguntas
 
