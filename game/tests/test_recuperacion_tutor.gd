@@ -16,12 +16,15 @@ func nuevo(recuperar: bool=false) -> void:
 	root.add_child(g)
 	current_scene=g
 
-func datos_http(ruta: String, metodo: HTTPClient.Method, datos: Dictionary={}) -> Dictionary:
+func datos_http(ruta: String, metodo: HTTPClient.Method, datos: Dictionary={}, token: String="") -> Dictionary:
 	var http:=HTTPRequest.new()
 	root.add_child(http)
 	http.timeout=3
 	var cuerpo: String="" if metodo==HTTPClient.METHOD_GET else JSON.stringify(datos)
-	if http.request(API+ruta,["Content-Type: application/json"],metodo,cuerpo)!=OK:
+	var headers := PackedStringArray(["Content-Type: application/json"])
+	if not token.is_empty():
+		headers.append("Authorization: Bearer " + token)
+	if http.request(API+ruta,headers,metodo,cuerpo)!=OK:
 		quit(1)
 		return {}
 	var respuesta: Array=await http.request_completed
@@ -54,12 +57,15 @@ func preparar_recuperacion() -> Dictionary:
 	# si vuelve a salir el mismo id, su version sera nueva; cualquier otro id ya es distinto.
 	# Se modifica exclusivamente el fixture, nunca el banco habitual.
 	var ruta: String="/preguntas/%d" % g.pregunta_actual_id
-	var pregunta:=await datos_http(ruta,HTTPClient.METHOD_GET)
+	var autor := await datos_http("/acceso/inicio", HTTPClient.METHOD_POST,
+		{"correo":"fixture@example.org", "clave":"solo-fixture-aislado"})
+	var pregunta:=await datos_http(ruta,HTTPClient.METHOD_GET,{},autor.token)
 	var cambios: Dictionary={}
-	for campo in ["tema","dificultad","enunciado","respuesta_a","respuesta_b","respuesta_c","respuesta_d","correcta"]:
+	for campo in ["competencia","tema_id","capacidad","explicacion","dificultad","enunciado","respuesta_a","respuesta_b","respuesta_c","respuesta_d","correcta"]:
 		cambios[campo]=pregunta[campo]
+	cambios.tema_id = int(cambios.tema_id)
 	cambios.enunciado+=" Versión actualizada para la prueba de recuperación."
-	await datos_http(ruta,HTTPClient.METHOD_PUT,cambios)
+	await datos_http(ruta,HTTPClient.METHOD_PUT,cambios,autor.token)
 	var archivo:=FileAccess.open(RUTA_META,FileAccess.WRITE)
 	if archivo==null:
 		push_error("No se pudo guardar el contexto exclusivo de la prueba")

@@ -123,7 +123,7 @@ func _pagina(delta: int) -> void:
 		var usos: Array = t.comodines.map(func(id): return Tienda.articulo(id).nombre)
 		var detalle := "Pregunta %d" % t.pregunta_id
 		if not t.pendiente:
-			detalle += "   ·   Competencia %d" % t.competencia_id
+			detalle += "   ·   " + str(t.get("competencia_nombre") if t.get("competencia_nombre") else "Competencia pendiente de clasificación")
 		if not usos.is_empty():
 			detalle += "   ·   " + ", ".join(usos)
 		if t.descartada != null:

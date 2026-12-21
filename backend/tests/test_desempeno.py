@@ -80,7 +80,10 @@ class PruebasDesempeno(unittest.TestCase):
         primero = registro["turnos"][0]
         self.assertEqual((primero["version"], primero["pregunta_id"], primero["resultado"]),
                          (self.ids[0], original["id"], "acierto"))
-        self.assertTrue(all(t["pendiente"] and t["competencia_id"] is None for t in registro["turnos"]))
+        self.assertTrue(primero["pendiente"])
+        self.assertIsNone(primero["competencia_id"])
+        self.assertTrue(all(t["competencia_nombre"] == "Razonamiento Cuantitativo"
+                            for t in registro["turnos"][1:]))
         self.assertNotIn("correcta", primero)
 
     def test_rechaza_competencia_suplantada_y_descartes_invalidos(self):

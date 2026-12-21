@@ -12,6 +12,7 @@ from .checkpoints import router as checkpoint_router
 from .perfil import router as perfil_router
 from .acceso import router as acceso_router
 from .tutor import router as tutor_router
+from .escritas import router as escritas_router
 
 models.Base.metadata.create_all(bind=engine)
 
@@ -29,6 +30,7 @@ app.include_router(acceso_router)
 app.include_router(perfil_router)
 app.include_router(checkpoint_router)
 app.include_router(tutor_router)
+app.include_router(escritas_router)
 
 STATIC_DIR = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")

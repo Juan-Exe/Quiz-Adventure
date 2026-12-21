@@ -32,6 +32,7 @@ class Respuesta(Base):
     tiempo_ms = Column(Integer, nullable=False)
     comodines = Column(JSON, nullable=False)
     descartada = Column(ForeignKey("preguntas_versiones.id"), nullable=True)
+    original = relationship(PreguntaVersion, foreign_keys=[version], lazy="joined")
 
 
 def construir(db, estudiante, partida, fecha, firma, total, turnos, niveles):
@@ -78,6 +79,8 @@ def consultar(db, estudiante, modelo_resultado):
     partidas = []
     for reg in registros:
         turnos = [dict(orden=t.orden, pregunta_id=t.pregunta_id, version=t.version,
+                       competencia_nombre=t.original.contenido.get("competencia_nombre"),
+                       enunciado=t.original.contenido.get("enunciado"),
                        competencia_id=t.competencia_id, pendiente=t.competencia_id is None,
                        dificultad=t.dificultad, resultado=t.resultado, seleccion=t.seleccion,
                        tiempo=t.tiempo_ms / 1000, comodines=t.comodines, descartada=t.descartada)

@@ -1,11 +1,12 @@
 import json
+import hashlib
 import secrets
 import unittest
 import urllib.request
 import urllib.error
 
 from sqlalchemy.orm import Session
-from app.models import Pregunta
+from app.models import Pregunta, PreguntaVersion
 from app.versiones import versionar
 from app.perfil import NIVELES
 from tests import test_acceso
@@ -13,8 +14,18 @@ from tests import test_acceso
 
 def versiones(engine):
     with Session(engine) as db:
-        return [versionar(db, p) for nivel in NIVELES for p in
+        ids = [versionar(db, p) for nivel in NIVELES for p in
                 db.query(Pregunta).filter_by(dificultad=nivel).order_by(Pregunta.id).limit(5)]
+        # Un turno legado entre versiones nuevas comprueba ambas vistas del perfil.
+        actual = db.get(PreguntaVersion, ids[0]).contenido
+        viejo = {k: actual[k] for k in ("id","tema","dificultad","enunciado","correcta","respuestas")}
+        firma = hashlib.sha256(json.dumps(viejo, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+        anterior = db.query(PreguntaVersion).filter_by(huella=firma).first()
+        if not anterior:
+            anterior = PreguntaVersion(id=secrets.token_hex(16), huella=firma, contenido=viejo)
+            db.add(anterior)
+            db.commit()
+        return [anterior.id, *ids[1:]]
 
 
 def partida(ids, n=15):

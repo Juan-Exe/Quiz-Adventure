@@ -11,7 +11,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, EmailStr, SecretStr, field_validator
-from sqlalchemy import Column, ForeignKey, Integer, String
+from sqlalchemy import CheckConstraint, Column, ForeignKey, Integer, String
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -24,6 +24,8 @@ class Estudiante(Base):
     nombre = Column(String(60), nullable=False)
     correo = Column(String(254), unique=True, nullable=False)
     clave_hash = Column(String(255), nullable=False)
+    rol = Column(String(12), CheckConstraint("rol IN ('estudiante','profesor','admin')"),
+                 nullable=False, server_default="estudiante")
 
 
 class Sesion(Base):
@@ -139,6 +141,13 @@ def sesion_actual(db: DB, auth: HTTPAuthorizationCredentials = Depends(bearer)):
     if not sesion or sesion.vence <= time.time():
         raise HTTPException(401, "Inicia sesión para continuar.", headers={"WWW-Authenticate": "Bearer"})
     return sesion
+
+
+def requiere_autor(db: DB, sesion: Sesion = Depends(sesion_actual)):
+    usuario = db.get(Estudiante, sesion.estudiante_id)
+    if not usuario or usuario.rol not in ("profesor", "admin"):
+        raise HTTPException(403, "Se requiere una cuenta de autor.")
+    return usuario
 
 
 @router.get("/sesion")

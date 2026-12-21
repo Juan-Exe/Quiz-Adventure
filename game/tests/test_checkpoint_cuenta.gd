@@ -138,7 +138,7 @@ func reabrir() -> void:
 	revisar("Versión reemplazada", turnos[15].descartada == descarte and turnos[15].version == reemplazo and "cambiar" in turnos[15].comodines)
 	revisar("Acierto e incorrecta", turnos[0].resultado == "acierto" and turnos[7].resultado == "error")
 	revisar("Tiempo agotado", turnos[15].resultado == "tiempo" and turnos[15].tiempo == 150 and turnos[15].seleccion == "")
-	revisar("Tutor y clasificación pendiente", "tutor" in turnos[10].comodines and turnos.all(func(t):return t.pendiente and t.competencia_id == null))
+	revisar("Tutor y clasificación de las versiones", "tutor" in turnos[10].comodines and turnos.all(func(t):return not t.pendiente and t.competencia_id == 2 and t.competencia_nombre == "Razonamiento Cuantitativo"))
 	vista._pagina(3)
 	revisar("Detalle paginado", vista.filas[3][2].text == "Tiempo agotado" and vista.filas[3][4].text.contains("Descarte"))
 	await cerrar_perfil(perfil)

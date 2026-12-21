@@ -7,6 +7,9 @@ from .models import PreguntaVersion
 
 def versionar(db, pregunta):
     contenido = dict(id=pregunta.id, tema=pregunta.tema, dificultad=pregunta.dificultad,
+        tema_id=pregunta.tema_id, competencia_id=pregunta.competencia_id,
+        competencia_nombre=pregunta.categoria.competencia.nombre if pregunta.categoria else None,
+        capacidad=pregunta.capacidad, tipo=pregunta.tipo, explicacion=pregunta.explicacion,
         enunciado=pregunta.enunciado, correcta=pregunta.correcta,
         respuestas={letra: getattr(pregunta, f"respuesta_{letra}") for letra in "abcd"})
     huella = hashlib.sha256(json.dumps(contenido, sort_keys=True, ensure_ascii=False).encode()).hexdigest()

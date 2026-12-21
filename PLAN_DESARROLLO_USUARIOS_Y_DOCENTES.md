@@ -45,8 +45,8 @@ Actualizar este registro con sistema operativo, versiones, resultados y pendient
 | --- | --- |
 | Fase 0 | Completada según lo indicado por Juan Diego. |
 | Fase 1 — Brian | Completada. HU-01 a HU-04 e integración verificadas en el equipo de Brayan. |
-| Fase 2 — Valentina | Siguiente bloque. Pendiente de inicio. |
-| Fase 3, profesores — Valentina | Pendiente; depende del cierre de la fase 2. |
+| Fase 2 — Valentina | HU-05 a HU-08 completadas y verificadas. Queda la revisión editorial de Master. |
+| Fase 3, profesores — Valentina | Siguiente bloque, HU-09 a HU-12. En espera de confirmación de Valentina. |
 | Fase 3, ranking — Brian | Pendiente; depende del cierre del bloque docente. |
 
 Actualizar este estado y registrar el avance por historia al trabajar. Antes de implementar, contrastar el registro con el código y las pruebas existentes para no repetir ni atribuir trabajo que todavía no se haya verificado.
@@ -194,6 +194,29 @@ Pasaron 44 pruebas de backend y 73 comprobaciones aisladas de Godot (3 navegaci�
 
 Las cinco competencias genéricas de Saber Pro son **Lectura Crítica, Razonamiento Cuantitativo, Competencias Ciudadanas, Comunicación Escrita e Inglés**. [Fuente: ICFES](https://www.icfes.gov.co/evaluaciones-icfes/acerca-del-examen-saber-pro/).
 
+### Paso 0 de Valentina: migración y reporte del banco
+
+`backend/tests/fixture_server.py`: SQLite temporal por servidor, WAL y `busy_timeout` de 15 000 ms verificados. Se comprobó que el archivo desaparece después de `engine.dispose()`. Sin cambiar la caché de sentencias, Godot 4.7.1 pasó 11 comprobaciones de preparación y 28 de recuperación con `tests.probar_acceso_godot --checkpoint`.
+
+PostgreSQL 5433: respaldo externo en formato personalizado con `pg_dump`, índice comprobado con `pg_restore -l`. Auditoría `SELECT tema, dificultad, COUNT(*) FROM preguntas GROUP BY 1,2`: en orden Fácil/Intermedio/Difícil, aritmética 3/2/2, álgebra 1/2/2, estadística, geometría y proporcionalidad 2/2/2 cada una. Master: 10 con el tema literal `razonamiento cuantitativo`.
+
+Desde `backend`, `python -m migraciones.fase2 --contenedor quiz-adventure-db-db-1 --dry-run` terminó en ROLLBACK; se verificó que `estado` seguía ausente. Aplicación sin `--dry-run`: 40 publicadas, 30 clasificadas, 10 pendientes. Segunda aplicación: cero inserciones y actualizaciones. Se conservaron las 14 versiones sin reescribirlas. **Sin explicación: todos los IDs del 1 al 40 inclusive.**
+
+**Pendientes de revisión manual en `/admin`**: buscar «pendiente», elegir competencia y tema específico, indicar capacidad y añadir explicación. Guardar una pregunta publicada la habilita si supera la validación. Si se quiere revisar antes de habilitarla, desactivarla primero y publicarla al terminar. Las diez Master están excluidas de partidas nuevas; sus versiones históricas siguen disponibles.
+
+| ID | Enunciado original |
+| --- | --- |
+| 31 | Un articulo cuesta $80.000. Se aumenta su precio un 25% y luego se descuenta un 20% sobre el nuevo valor. Cual es el precio final? |
+| 32 | En un grupo de 40 estudiantes, 24 estudian ingles y 18 estudian frances. Si 8 estudian ambos idiomas, cuantos no estudian ninguno? |
+| 33 | Si 3 maquinas producen 120 piezas en 4 horas, cuantas piezas producen 5 maquinas en 6 horas al mismo ritmo? |
+| 34 | La media de 5 numeros es 14. Si se elimina uno de ellos la media de los 4 restantes es 15. Que numero se elimino? |
+| 35 | Una poblacion de bacterias se duplica cada 3 horas. Si inicialmente hay 500 bacterias, cuantas habra despues de 12 horas? |
+| 36 | Un trabajo se termina en 12 dias con 6 operarios. Cuantos dias tomaria con 9 operarios trabajando al mismo ritmo? |
+| 37 | El area de un circulo aumenta cuando su radio se duplica. En que factor se multiplica el area original? |
+| 38 | En una encuesta a 200 personas, el 35% prefiere el producto A y el 45% el producto B. Cuantas personas no prefieren ninguno de los dos? |
+| 39 | Si el 15% de un numero es 45, cual es el 40% de ese mismo numero? |
+| 40 | Un vehiculo recorre 150 km en 2 horas y luego 180 km en 3 horas. Cual es su velocidad promedio en todo el recorrido? |
+
 ### HU-05. Catálogo de competencias
 
 *Como responsable del contenido, quiero seleccionar una competencia válida para mantener organizado el banco de preguntas.*
@@ -253,6 +276,25 @@ Comunicación Escrita requiere esta distinción porque el módulo oficial utiliz
 **Cierre de fase:** revisar el banco migrado, completar operaciones del CRUD y jugar con preguntas clasificadas, comprobando su aparición correcta en el perfil y en el tutor.
 
 **Continuidad:** informar que sigue Valentina con el acceso de profesores y las historias HU-09 a HU-12 de la fase 3. El ranking de Brian se desarrolla después.
+
+### Cierre de fase 2 — Valentina
+
+**HU-05 completada.** `backend/app/catalogo.py`, `models.py`, `schemas.py` y `routes/preguntas.py` definen las cinco competencias LC, RC, CC, CE e ING y nueve temas iniciales. `/admin` ofrece selectores vinculados. Se guardó una pregunta por competencia y se rechazaron códigos alterados, temas ajenos e inexistentes. Las rutas públicas de juego siguen utilizando cadenas normalizadas.
+
+**HU-06 completada.** `acceso.py`, `crear_autor.py` y `static/admin.html` reutilizan las sesiones opacas y Argon2id. Solo profesor y admin consultan las respuestas del banco y lo modifican. El token del panel permanece en memoria. El formulario admite borradores con clasificación, dificultad y explicación. Publicar exige además capacidad, enunciado y, en selección múltiple, cuatro opciones distintas y una correcta. Una edición publicada se valida antes de guardar. `DELETE` queda reservado a borradores nunca usados; el resto se desactiva. Se verificaron 401, 403, 422 y 409 por HTTP, incluidos intentos de enviar `rol`, `competencia_id` y `estado`, y la exclusión de borradores e inactivas.
+
+**HU-07 completada.** `backend/migraciones/fase2.py`, `app/versiones.py`, `desempeno.py` y `game/scripts/desempeno.gd` conservan la versión de cada turno y muestran su competencia o el aviso pendiente. `perfil.py` y `tutor.py` continúan leyendo los campos históricos. Se respondió una pregunta, se registró el turno, se cambió enunciado, competencia y correcta, y se desactivó: historial y resumen del tutor conservaron el original. Se probó también una versión antigua sin campos nuevos. El informe del Paso 0 enumera las 10 pendientes y las 40 sin explicación.
+
+**HU-08 completada.** `app/escritas.py`, `main.py` y el panel separan la práctica conceptual de la producción escrita. Rúbrica 1: texto argumentativo, propuesta pedagógica editable, no una rúbrica literal del ICFES. Consultar `GET /escritas` y `GET /rubricas/1`; editar mediante `PUT /rubricas/1` o en el panel. El estudiante envía `POST /escritas/{pregunta_id}/entregas` y consulta `GET /perfil/escritas`. Un autor consulta `GET /entregas-texto` y revisa con `POST /entregas-texto/{id}/revisar`, una valoración de 0 a 3 por criterio original y comentarios. La entrega conserva la consigna y la rúbrica recibidas. Se verificó que editar la rúbrica no altera la entrega y que ni el envío pendiente ni la revisión modifican puntos, historial ni los 15 turnos calificados que sirven de base para los porcentajes. No se añadió redacción en Godot.
+
+**Evidencia de integración.**
+
+- Backend Python 3.12: 56/56 ejecuciones de `unittest discover -s tests`, incluidas las heredadas en tutor. Servidores HTTP y cuentas aislados en SQLite temporal sin modificar la caché. Pruebas en `backend/tests/{fixture_server,test_preguntas,test_perfil,test_desempeno}.py`. El alta local se verificó en SQLite. Tutor con generador simulado; no se validó Gemini en vivo.
+- `test_seleccion_exclusion_y_conteos` en `test_preguntas.py`, heredada por `PruebasTutor`, espera diez Master sintéticas clasificadas. `test_master_pendiente` verifica el escenario real de diez pendientes: conteo cero, temas vacíos y aleatoria 404. En PostgreSQL 5433 se verificaron por consulta de solo lectura 40 preguntas, 5 competencias, 10/10/10/0 jugables, 14 versiones históricas, 3 criterios y cero entregas. La migración ampliada de HU-08 también pasó simulación, aplicación y repetición sin cambios.
+- Godot 4.7.1, modo headless: 635/635 generales; acceso 13/13, perfil 18/18 y checkpoint 39/39 con `tests.probar_acceso_godot`. Integración 223/223: base 76, comodines 26, avanzados 24, tutor 20, umbral 47, ambiente 18 y recuperación de tutor 3 + 9. Se corrigieron dos supuestos antiguos autorizados: `game/tests/test_checkpoint_cuenta.gd` comprueba la clasificación de los 17 turnos y `test_recuperacion_tutor.gd` inicia sesión con autor del fixture para editar. Los tres scripts modificados pasaron `--check-only`.
+- Edge con Playwright en fixture: acceso, creación, publicación, desactivación de respuesta abierta y cierre de sesión. Sin desbordamiento horizontal a 375 y 1280 px. Un enunciado con etiqueta HTML se mostró como texto, sin crear imágenes.
+
+**Operación y pendientes.** El respaldo `quiz-pre-fase2-0e17ad3feec24c3aa11877e61e244ca7.dump` está fuera del repositorio, en la carpeta del usuario. Reiniciar el backend si sigue activo un proceso anterior. No se creó ningún autor en PostgreSQL: desde `backend` y con el entorno del proyecto, ejecutar localmente `python -m app.crear_autor` con un correo nuevo y contraseña privada. Completar la revisión editorial de Master antes de probar ese nivel en el banco real. Revisar con Juan Diego el acabado visual. Continúa Valentina con HU-09 a HU-12 cuando confirme. HU-13 sigue reservada a Brian.
 
 ## Fase 3. Profesores, estadísticas y ranking
 

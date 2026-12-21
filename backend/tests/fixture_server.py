@@ -1,23 +1,24 @@
-"""Servidor local de pruebas: usa las rutas reales y SQLite en memoria.
+"""Servidor local de pruebas: usa las rutas reales y SQLite temporal.
 
 Ejecutar desde backend: python -m tests.fixture_server
 Nunca utiliza la sesion de PostgreSQL ni se incluye en la app habitual.
 """
 from pathlib import Path
 import asyncio
+from tempfile import TemporaryDirectory
 
 from fastapi import FastAPI
 from fastapi.responses import FileResponse, JSONResponse
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
-from app.models import Pregunta
+from app.models import Pregunta, Tema
 from app.routes.preguntas import router
 from app.checkpoints import router as checkpoint_router
 from app.perfil import router as perfil_router
-from app.acceso import router as acceso_router
+from app.escritas import router as escritas_router
+from app.acceso import Estudiante, hasher, router as acceso_router
 from app.tutor import router as tutor_router, get_generador
 
 class TutorSimulado:
@@ -33,13 +34,33 @@ class TutorSimulado:
 
 
 def crear_fixture(generador=None):
-    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    temporal = TemporaryDirectory(prefix="quiz-fixture-")
+    archivo = Path(temporal.name) / "fixture.sqlite"
+    engine = create_engine(f"sqlite:///{archivo.as_posix()}", connect_args={"check_same_thread": False})
+
+    @event.listens_for(engine, "connect")
+    def configurar(conexion, _):
+        conexion.execute("PRAGMA busy_timeout=15000")
+        conexion.execute("PRAGMA journal_mode=WAL").fetchone()
+
+    @event.listens_for(engine, "engine_disposed")
+    def limpiar(_):
+        # tearDownClass llama a dispose tras detener el servidor.
+        temporal.cleanup()
+
     Base.metadata.create_all(engine)
     session = sessionmaker(bind=engine)
     with session() as db:
+        # Credenciales sintéticas exclusivas de la regresión local de Godot.
+        db.add(Estudiante(nombre="Autor de prueba", correo="fixture@example.org",
+                          rol="profesor", clave_hash=hasher.hash("solo-fixture-aislado")))
+        db.add(Tema(id=10, competencia_id=2, nombre="Prueba", normalizado="prueba"))
+        db.flush()
         for dificultad in ("facil", "intermedio", "dificil", "master"):
             for indice in range(10):
                 db.add(Pregunta(tema="prueba", dificultad=dificultad,
+                    tema_id=10, estado="publicada", clasificacion="clasificada",
+                    capacidad="Sumar", explicacion="Añade una unidad.",
                     enunciado=f"¿Cuánto es {indice} + 1?",
                     respuesta_a=str(indice+1), respuesta_b=str(indice+2),
                     respuesta_c=str(indice+3), respuesta_d=str(indice+4), correcta="a"))
@@ -54,6 +75,7 @@ def crear_fixture(generador=None):
     app.include_router(router)
     app.include_router(acceso_router)
     app.include_router(perfil_router)
+    app.include_router(escritas_router)
     app.include_router(checkpoint_router)
     app.include_router(tutor_router)
     tutor=generador if generador is not None else TutorSimulado()
@@ -120,5 +142,8 @@ def crear_fixture(generador=None):
 
 if __name__ == "__main__":
     import uvicorn
-    fixture, _ = crear_fixture()
-    uvicorn.run(fixture, host="127.0.0.1", port=8001, log_level="warning")
+    fixture, engine = crear_fixture()
+    try:
+        uvicorn.run(fixture, host="127.0.0.1", port=8001, log_level="warning")
+    finally:
+        engine.dispose()
