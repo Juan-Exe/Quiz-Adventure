@@ -18,6 +18,8 @@ from app.routes.preguntas import router
 from app.checkpoints import router as checkpoint_router
 from app.perfil import router as perfil_router
 from app.escritas import router as escritas_router
+from app.docencia import router as docencia_router
+from app.reportes import router as reportes_router
 from app.acceso import Estudiante, hasher, router as acceso_router
 from app.tutor import router as tutor_router, get_generador
 
@@ -76,6 +78,8 @@ def crear_fixture(generador=None):
     app.include_router(acceso_router)
     app.include_router(perfil_router)
     app.include_router(escritas_router)
+    app.include_router(docencia_router)
+    app.include_router(reportes_router)
     app.include_router(checkpoint_router)
     app.include_router(tutor_router)
     tutor=generador if generador is not None else TutorSimulado()

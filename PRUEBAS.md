@@ -526,3 +526,22 @@ Se descargó el frame Enunciado original desde Figma, conservado exclusivamente 
 La sombra se dibuja dentro del panel (banda de 10 px al tamaño principal) y recortada a los triángulos (desplazamiento interior de 9 px, reflejado en cada esquina), con negro al 10 % según la referencia. La previsualización usa el mismo dibujo y adapta el ancho de la sombra a su marco. No se añadió sombra exterior ni se modificó la geometría aprobada.
 
 Se repitieron las 72 comprobaciones de tienda/rediseño después de añadir la sombra, sin fallos. Se revisó visualmente el combate en ventana y maximizado, y el ejemplo de tienda en ventana. Los dos registros gráficos quedaron sin errores. Las vistas utilizan fixtures SQLite y guardados de prueba propios, sin sustituir el checkpoint del jugador.
+
+## Fase 3 · HU-09 a HU-12 · Valentina · 21/12/2026
+
+**PostgreSQL 16, puerto 5433.** Desde `backend`, `python -m migraciones.fase3 --contenedor quiz-adventure-db-db-1 --dry-run` terminó en `ROLLBACK` y ambas tablas siguieron ausentes. Sin `--dry-run`, el script hizo `pg_dump -Fc` fuera del repositorio y validó el índice con `pg_restore -l` antes del `COMMIT`. Respaldo previo en la carpeta del usuario: `quiz-pre-fase3-20261221T163301556504Z.dump` (38 529 bytes). La segunda aplicación generó otro respaldo y omitió las dos tablas y cuatro índices existentes. Se comprobaron siete restricciones y el rechazo de referencias inválidas con reversión. Conteos finales: 2 cuentas originales, 0 grupos, 0 miembros, 40 preguntas, 14 versiones, 5 competencias, 9 temas, 3 criterios, 0 entregas y 10 Master pendientes. Sin cuentas de prueba en PostgreSQL. No se ensayó restauración completa.
+
+**Backend.** `backend/tests/fixture_server.py` monta los mismos routers en Uvicorn con SQLite temporal y caché habitual. Pruebas acumuladas por historia: 3/3 (`test_docencia.py`), 5/5 (`test_reportes.py`), 9/9 (`test_estadistica.py`), 12/12 (`test_seguimiento.py`). Regresión en el entorno virtual: 68/68, incluidas las 56 anteriores. Se ejecutó el módulo `unittest` con la carga automática de dotenv anulada únicamente en el proceso de prueba. Para repetir desde `backend`:
+
+```powershell
+.\venv\Scripts\python.exe -c "import dotenv,runpy;dotenv.load_dotenv=lambda:False;runpy.run_module('unittest',run_name='__main__',alter_sys=True)" discover -s tests -v
+```
+
+- HU-09: sesiones, perfiles propios, lectura limitada a grupos propios, revocación con el mismo token, cuentas, grupos, matrículas y duplicados. Solicitudes directas con 401, 403, 404, 409 y 422 en el conjunto docente.
+- HU-10: cruce entre dos docentes, filtro combinado y límites de mes, búsqueda sin tildes, paginación, membresía compartida, valores cero, ausencia de datos, parciales y entregas pendientes o revisadas sin efecto en cifras.
+- HU-11: `[10, 20, 20, 30]`, media, mediana y moda 20, desviación raíz de 50, z con umbrales 4 y 5; conjuntos vacíos, únicos, constantes y multimodales. Tres variables contrastadas por HTTP, con filtros y exclusión de parciales del puntaje.
+- HU-12: cambio de año, mínimo configurable, 80 puntos porcentuales de aumento entre dos meses con cinco turnos cada uno, acierto aislado sin tendencia, ayudas, clasificación pendiente y exclusión de pistas y resúmenes ajenos o fuera del periodo.
+
+**Godot 4.7.1 estándar, headless, sin cambios en el juego.** Generales 635/635. `tests.probar_acceso_godot` pasó acceso 13/13, perfil 18/18 y checkpoint 39/39 (11 + 28). Integración sobre fixtures aislados en 8001 y 8003: general 76, comodines 26, avanzados 24, tutor 20, umbral 47, ambiente 18 y recuperación de tutor 3 + 9. Total comparable 223/223. Recuperación de ambiente sumó 6/6 adicionales: 229/229. Tutor simulado.
+
+**Edge 159.0.4402.72 con Playwright.** `python -m tests.test_seguimiento` ejecuta la validación opcional de navegador con Node y Playwright disponibles en `NODE_PATH`. Para evitar la carga de dotenv se ejecutó `validar_edge()` con la misma anulación local de las pruebas anteriores. A 1280 × 720 y 375 × 812 se verificaron acceso y cierre, banco, búsqueda y ficha, cambio de variable, seguimiento, orientación y acceso exclusivo de administración a la gestión. El ancho del documento coincidió con el de la ventana, sin errores de consola. Nombre y resumen con etiquetas se mostraron como texto, sin crear imágenes. Hover de navegación: fondo `#247479`, borde `#82c6b3`, sin sombra. La prueba comprueba el color de texto calculado del panel `#ecf6ea`. La revisión visual con Juan Diego queda pendiente.

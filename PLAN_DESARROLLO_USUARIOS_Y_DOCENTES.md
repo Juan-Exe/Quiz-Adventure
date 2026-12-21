@@ -46,8 +46,8 @@ Actualizar este registro con sistema operativo, versiones, resultados y pendient
 | Fase 0 | Completada según lo indicado por Juan Diego. |
 | Fase 1 — Brian | Completada. HU-01 a HU-04 e integración verificadas en el equipo de Brayan. |
 | Fase 2 — Valentina | HU-05 a HU-08 completadas y verificadas. Queda la revisión editorial de Master. |
-| Fase 3, profesores — Valentina | Siguiente bloque, HU-09 a HU-12. En espera de confirmación de Valentina. |
-| Fase 3, ranking — Brian | Pendiente; depende del cierre del bloque docente. |
+| Fase 3, profesores — Valentina | HU-09 a HU-12 completadas y verificadas el 21/12/2026. |
+| Fase 3, ranking — Brian | Siguiente bloque. Pendiente de intervención de Brian. |
 
 Actualizar este estado y registrar el avance por historia al trabajar. Antes de implementar, contrastar el registro con el código y las pruebas existentes para no repetir ni atribuir trabajo que todavía no se haya verificado.
 
@@ -359,6 +359,18 @@ Comunicación Escrita requiere esta distinción porque el módulo oficial utiliz
 **Pruebas:** comparar periodos; revisar competencias con pocas respuestas; separar actividades con ayudas; comprobar que un acierto aislado no se presenta como dominio demostrado.
 
 **Entrega del bloque docente:** después de validar HU-09 a HU-12, documentar los resultados y detenerse. Informar a Valentina que sigue Brian con la tabla de ranking.
+
+### Entrega docente de Valentina · 21/12/2026
+
+**HU-09.** `backend/migraciones/fase3.py` añade grupos y pertenencias. `backend/app/docencia.py`, `crear_autor.py` y `main.py` reutilizan las sesiones y los roles. Solo administración asigna o revoca el rol docente y gestiona grupos y matrículas. El profesor consulta el historial de estudiantes actualmente matriculados en sus grupos. Un cambio de grupo modifica el acceso al historial completo. Revocar el rol bloquea la siguiente consulta; los grupos se conservan para reasignarlos. Al promover un estudiante se retiran sus matrículas. El perfil propio permanece disponible. La cola global de revisión de textos de HU-08 conserva sus permisos de autor por decisión de Valentina.
+
+**HU-10.** `backend/app/reportes.py` y `static/admin.html` incorporan búsqueda por nombre, grupo, competencia y mes o fechas UTC, historial paginado, puntos, partidas, actividad, tiempos y ayudas. Con competencia se suman una vez las partidas finalizadas que la incluyeron; el detalle muestra solo turnos correspondientes. Un parcial aporta únicamente turnos conocidos. Los cierres antiguos sin detalle conservan sus puntos. Las versiones sin competencia figuran en `sin_clasificar`. Se distinguen cero y ausencia de observaciones. Los reportes excluyen las entregas escritas en cualquier estado.
+
+**HU-11.** `backend/app/estadistica.py` calcula media, mediana, modas, extremos y desviación poblacional con una observación por estudiante con datos. El valor individual es el puntaje medio de cierres, el porcentaje de aciertos sobre todos los turnos observados o el tiempo medio en segundos, incluidos los tiempos agotados. Combinar puntaje y competencia devuelve 422. Sin repeticiones se indica ausencia de moda. La fórmula z del criterio se aplica antes del redondeo, solo con grupo suficiente y desviación positiva. Se identifica como medida interna.
+
+**HU-12.** Seguimiento mensual UTC de hasta 24 meses, con preguntas distintas, turnos, partidas, parciales, uso de los seis comodines y cambio en puntos porcentuales. `backend/app/config_docente.py` lee `DOCENCIA_MINIMO_OBSERVACIONES` (5 por defecto, mínimo permitido 2): estudiantes para z y turnos en cada mes consecutivo para tendencia. Solo se muestran resúmenes guardados con clave y sesión coincidentes con partidas autorizadas, rotulados como orientación. No se solicita generación a Gemini.
+
+**Verificación y pendientes.** Véase [PRUEBAS.md](PRUEBAS.md) para migración, pruebas HTTP, Godot y Edge. Las diez Master permanecen pendientes de revisión. Valentina creará localmente la cuenta de administración (`python -m app.crear_autor --rol admin` desde `backend`), y podrá asignar profesores y grupos en `/admin`. La revisión estética final corresponde a Juan Diego. Se detiene la implementación: sigue Brian con HU-13. La integración final de fase sigue pendiente.
 
 ### HU-13. Tabla de ranking
 

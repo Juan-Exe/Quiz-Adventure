@@ -1,4 +1,5 @@
 """Alta local. Desde backend: python -m app.crear_autor."""
+import argparse
 from getpass import getpass
 
 from pydantic import ValidationError
@@ -9,6 +10,9 @@ from .database import SessionLocal
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--rol", choices=("profesor", "admin"), default="admin")
+    args = parser.parse_args()
     try:
         datos = Registro(nombre=input("Nombre: "), correo=input("Correo: "),
                          clave=getpass("Contraseña: "))
@@ -18,7 +22,7 @@ def main():
         raise SystemExit("Las contraseñas no coinciden.")
     try:
         with SessionLocal.begin() as db:
-            db.add(Estudiante(nombre=datos.nombre, correo=datos.correo, rol="admin",
+            db.add(Estudiante(nombre=datos.nombre, correo=datos.correo, rol=args.rol,
                               clave_hash=hasher.hash(datos.clave.get_secret_value())))
     except IntegrityError:
         raise SystemExit("No se creó la cuenta. Comprueba si el correo ya existe.") from None

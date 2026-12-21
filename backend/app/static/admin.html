@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="es">
 <meta charset="utf-8">
+<link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Banco de preguntas · Quiz Adventure</title>
 <style>
@@ -9,7 +10,7 @@ body{margin:auto;padding:clamp(16px,4vw,60px);max-width:1380px;color:#ecf6ea;
 background:repeating-linear-gradient(115deg,#13394133 0 1px,transparent 1px 5px),#062733;
 font:17px/1.5 "Crimson Pro",Georgia,serif;color-scheme:dark}
 h1,h2,p{margin:0 0 .6em} h1{font-size:clamp(2rem,5vw,3rem)}
-section,form{padding:clamp(16px,2vw,32px);background:#103c45;border:3px double #60948e;
+section,form{padding:clamp(16px,2vw,32px);background:#103c45;color:#ecf6ea;border:3px double #60948e;
 box-shadow:inset 0 0 22px #03222ba6;min-width:0}
 input,select,textarea,button{font:inherit;color:inherit;background:#092e39;border:1px solid #739f9e;
 border-radius:4px;padding:8px 12px;min-height:44px;max-width:100%}
@@ -25,6 +26,19 @@ main,.par{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
 #aviso{color:#ffdf9e;position:sticky;top:0;background:#062733;z-index:1}
 #lista button{text-align:left;display:block;width:100%;overflow-wrap:anywhere}
 small{display:block;color:#bde9dd}
+#panel{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#panel form{padding:0;border:0;box-shadow:none;margin-bottom:1rem}
+#panel details{border-top:1px solid #60948e;padding:12px 0}
+#panel summary{cursor:pointer;padding:8px 0;color:#ffdf9e}
+nav button[aria-pressed=true]{border-bottom:3px solid #edcf94;background:#103c45}
+nav{margin-bottom:1rem}
+.campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px}
+.campos>*{min-width:0}
+.tabla{overflow:auto;margin:1rem 0 2rem}
+table{border-collapse:collapse;width:100%;text-align:left}
+th,td{padding:10px;border-bottom:1px solid #60948e;min-width:7rem}
+th{color:#bde9dd}
+button{touch-action:manipulation;overflow-wrap:anywhere}
 @media(max-width:800px){main,.par{grid-template-columns:1fr;gap:8px}}
 </style>
 <header><button id="salir" hidden style="float:right">Cerrar sesión</button>
@@ -32,10 +46,12 @@ Quiz Adventure<h1>Banco de preguntas</h1></header>
 <p id="aviso" role="status" tabindex="-1"></p>
 <form id="login">
   <h2>Acceso de autor</h2>
-  <label>Correo<input name="correo" type="email" autocomplete="username" required></label>
+  <label>Correo<input name="correo" type="email" spellcheck="false" autocomplete="username" required></label>
   <label>Contraseña<input name="clave" type="password" autocomplete="current-password" required></label>
   <button type="submit">Entrar</button>
 </form>
+<nav hidden aria-label="Secciones"></nav>
+<section id="panel" hidden></section>
 <main hidden>
   <form id="editor">
     <h2 id="titulo">Nueva pregunta</h2>
@@ -95,6 +111,10 @@ function accion(fn) {
   };
 }
 function cerrar() {
+  contexto = null;
+  revision++;
+  for (const nodo of [$("nav"),panel]) { nodo.hidden=true; nodo.replaceChildren(); }
+  $("h1").textContent="Banco de preguntas";
   token = "";
   banco = [];
   $("#lista").replaceChildren();
@@ -104,12 +124,14 @@ function cerrar() {
   id = null;
 }
 async function api(ruta, method="GET", datos) {
+  const actual=token;
   const res = await fetch(ruta, {method, cache:"no-store", redirect:"error",
     headers:{"Content-Type":"application/json", ...(token ? {Authorization:`Bearer ${token}`} : {})},
     body:JSON.stringify(datos)});
   const json = res.status === 204 ? null : await res.json();
+  if(actual!==token) throw Error("La sesión cambió.");
   if (!res.ok) {
-    if (res.status === 401) cerrar();
+    if (res.status === 401 || res.status === 403) cerrar();
     throw Error(Array.isArray(json.detail) ? json.detail.map(x => x.loc.slice(1).join(".") + ": " + x.msg).join("; ") : json.detail);
   }
   return json;
@@ -201,6 +223,7 @@ $("#login").onsubmit = accion(async e => {
   e.target.clave.value = "";
   token = (await api("/acceso/inicio","POST",datos)).token;
   try {
+    contexto=await api("/docencia/contexto");
     catalogo = await api("/preguntas/catalogo");
     const r = await api("/rubricas/1");
     for (const key of ["formato","procedimiento","criterios"])
@@ -211,6 +234,7 @@ $("#login").onsubmit = accion(async e => {
   } catch (err) { try {await api("/acceso/cierre","POST");} finally {cerrar();} throw err; }
   e.target.hidden = true;
   $("main").hidden = $("#salir").hidden = false;
+  navegar("Banco de preguntas");
   editar();
 });
 f.onsubmit = accion(async () => {
@@ -222,5 +246,305 @@ f.onsubmit = accion(async () => {
   await cargar();
   aviso("Pregunta guardada.");
 });
+const panel=$("#panel");
+let contexto=null, revision=0;
+function crear(tag,texto) {
+  const nodo=document.createElement(tag);
+  if(texto!=null) nodo.textContent=texto;
+  return nodo;
+}
+function boton(texto,fn) {
+  const b=crear("button",texto);
+  b.type="button";
+  b.onclick=accion(fn);
+  return b;
+}
+function campo(form,titulo,nombre,tipo,valor="") {
+  const l=crear("label",titulo), opciones=Array.isArray(tipo);
+  const c=crear(opciones?"select":"input");
+  if(opciones) for(const [id,t] of tipo) c.add(new Option(t,id));
+  else c.type=tipo;
+  c.name=nombre;
+  c.autocomplete="off";
+  if(valor!=="") c.value=valor;
+  l.append(c);
+  form.append(l);
+  return c;
+}
+function enviar(form,titulo,fn) {
+  const b=crear("button",titulo);
+  b.type="submit";
+  form.append(b);
+  form.onsubmit=accion(async()=>{
+    b.disabled=true;
+    try { await fn(Object.fromEntries(new FormData(form))); }
+    finally { b.disabled=false; }
+  });
+}
+async function navegar(nombre) {
+  const turno=++revision, nav=$("nav");
+  const vistas={"Banco de preguntas":null};
+  vistas.Estudiantes=estudiantes;
+  vistas["Estadísticas"]=estadisticas;
+  vistas.Seguimiento=seguimiento;
+  if(contexto.rol==="admin") vistas["Cuentas y grupos"]=gestion;
+  nav.hidden=false;
+  nav.replaceChildren();
+  for(const titulo of Object.keys(vistas)) {
+    const b=boton(titulo,()=>navegar(titulo));
+    b.setAttribute("aria-pressed",String(titulo===nombre));
+    nav.append(b);
+  }
+  $("h1").textContent=nombre;
+  $("main").hidden=!!vistas[nombre];
+  panel.hidden=!$("main").hidden;
+  panel.replaceChildren();
+  if(!panel.hidden) {
+    panel.textContent="Cargando…";
+    const datos=await api("/docencia/contexto");
+    if(turno!==revision) return;
+    contexto=datos;
+    panel.replaceChildren();
+    await vistas[nombre](turno);
+  }
+}
+async function gestion(turno) {
+  const cuentas=await api("/docencia/cuentas");
+  if(turno!==revision) return;
+  const opciones=rol=>cuentas.filter(c=>c.rol===rol).map(c=>[c.id,`${c.nombre} · ${c.correo}`]);
+  async function guardar(ruta,metodo,datos) {
+    await api("/docencia/"+ruta,metodo,datos);
+    if(turno===revision) { await navegar("Cuentas y grupos"); aviso("Cambios guardados."); }
+  }
+  const buscar=crear("form"), lista=crear("div");
+  const filtro=campo(buscar,"Buscar por nombre o correo","buscar","search");
+  buscar.onsubmit=e=>e.preventDefault();
+  filtro.oninput=()=>{
+    lista.replaceChildren();
+    for(const c of cuentas) {
+      const texto=`${c.nombre} · ${c.correo} · ${c.rol}`;
+      if(!texto.toLowerCase().includes(filtro.value.toLowerCase())) continue;
+      const p=crear("p",texto+" ");
+      const alta=c.rol==="estudiante";
+      if(c.rol!=="admin") p.append(boton(alta?"Asignar profesor":"Revocar profesor",()=>{
+        if(confirm(alta?"¿Asignar acceso docente y quitar sus matrículas?":"¿Revocar acceso docente? Sus grupos quedarán disponibles para reasignar."))
+          return guardar(`cuentas/${c.id}/rol`,"PUT",{rol:alta?"profesor":"estudiante"});
+      }));
+      lista.append(p);
+    }
+  };
+  filtro.oninput();
+  panel.append(crear("h2","Permisos"),buscar,lista,crear("h2","Grupos"));
+  for(const g of [{},...contexto.grupos]) {
+    const d=crear("details"), form=crear("form"), ruta=`grupos/${g.id}`;
+    d.append(crear("summary",g.id?`${g.nombre} · ${g.miembros.length} estudiantes`:"Crear grupo"),form);
+    const nombre=campo(form,"Nombre del grupo","nombre","text",g.nombre);
+    nombre.required=true;
+    nombre.maxLength=80;
+    campo(form,"Profesor","docente_id",[["","Selecciona profesor"],...opciones("profesor")],g.docente_id).required=true;
+    enviar(form,g.id?"Guardar grupo":"Crear grupo",datos=>{
+      datos.docente_id=Number(datos.docente_id);
+      return guardar(g.id?ruta:"grupos",g.id?"PUT":"POST",datos);
+    });
+    if(g.id) {
+      const alta=crear("form");
+      campo(alta,"Estudiante","estudiante_id",[["","Selecciona estudiante"],...opciones("estudiante")
+        .filter(([i])=>!g.miembros.some(m=>m.id===i))]).required=true;
+      enviar(alta,"Añadir al grupo",v=>guardar(ruta+"/miembros","POST",{estudiante_id:Number(v.estudiante_id)}));
+      d.append(alta);
+      for(const m of g.miembros) {
+        const p=crear("p",`${m.nombre} (#${m.id}) `);
+        p.append(boton("Quitar",()=>{if(confirm("¿Quitar del grupo?")) return guardar(`${ruta}/miembros/${m.id}`,"DELETE");}));
+        d.append(p);
+      }
+      d.append(boton("Eliminar grupo",()=>{if(confirm("¿Eliminar grupo y matrículas?")) return guardar(ruta,"DELETE");}));
+    }
+    panel.append(d);
+  }
+}
+const etiquetas=()=>[["","Todas las competencias"],...catalogo.map(c=>[c.codigo,c.nombre])];
+const grupos=()=>[["","Todo mi ámbito"],...contexto.grupos.map(g=>[g.id,`${g.nombre} (#${g.id})`])];
+const numero=v=>v==null?"Sin datos":v.toLocaleString("es-CO",{maximumFractionDigits:2});
+const fecha=v=>v?new Date(v).toLocaleString("es-CO",{timeZone:"UTC"}):"Sin actividad";
+const competencia=c=>catalogo.find(x=>x.codigo===c)?.nombre||"Sin clasificar";
+function tabla(titulo,encabezados,filas) {
+  const div=crear("div"), t=crear("table");
+  div.className="tabla";
+  div.tabIndex=0;
+  div.append(crear("h3",titulo),t);
+  const h=t.createTHead().insertRow();
+  for(const texto of encabezados) h.append(crear("th",texto));
+  const body=t.createTBody();
+  for(const fila of filas) {
+    const tr=body.insertRow();
+    for(const v of fila) tr.insertCell().append(v instanceof Node?v:typeof v==="number"?numero(v):v??"Sin datos");
+  }
+  if(!filas.length) div.replaceChildren(crear("p",`${titulo}: sin datos para esta consulta.`));
+  return div;
+}
+function filtros() {
+  const form=crear("form"), cont=crear("div"), salida=crear("div");
+  salida.setAttribute("aria-live","polite");
+  cont.className="campos";
+  form.append(cont);
+  panel.append(form,salida);
+  const grupo=campo(cont,"Grupo","grupo_id",grupos());
+  let solicitud=0;
+  async function consultar(ruta,datos,dibujar) {
+    const n=++solicitud, turno=revision;
+    salida.textContent="Consultando…";
+    const params=new URLSearchParams(Object.entries(datos).filter(([,v])=>v!==""));
+    try {
+      const r=await api(`/docencia/${ruta}?${params}`);
+      if(n!==solicitud||turno!==revision) return;
+      salida.replaceChildren();
+      dibujar(r,salida);
+    } catch(e) {
+      if(n===solicitud && turno===revision) salida.textContent=e.message;
+      else if(!token) aviso(e.message);
+    }
+  }
+  form.oninput=()=>{ solicitud++; salida.textContent="Aplica los filtros para actualizar los resultados."; };
+  return {form,cont,grupo,consultar};
+}
+function periodo(cont) {
+  const c=campo(cont,"Competencia","competencia",etiquetas());
+  const mes=campo(cont,"Mes (UTC)","periodo","month");
+  const desde=campo(cont,"Desde (UTC)","desde","date"), hasta=campo(cont,"Hasta (UTC)","hasta","date");
+  mes.oninput=()=>{desde.value=hasta.value=""; desde.required=hasta.required=false;};
+  desde.oninput=hasta.oninput=()=>{
+    mes.value="";
+    desde.required=hasta.required=!!(desde.value||hasta.value);
+  };
+  return c;
+}
+function paginar(div,r,ir) {
+  if(r.total<=r.tamano) return;
+  if(r.pagina>1) div.append(boton("Anterior",()=>ir(r.pagina-1)));
+  div.append(` Página ${r.pagina} de ${Math.ceil(r.total/r.tamano)} `);
+  if(r.pagina*r.tamano<r.total) div.append(boton("Siguiente",()=>ir(r.pagina+1)));
+}
+const puntos=a=>a.puntos_acumulados.disponible?numero(a.puntos_acumulados.valor):"Sin partidas";
+const uso=a=>Object.entries(a.por_tipo).map(([tipo,n])=>`${tipo}: ${n}`).join(" · ");
+const cifras=a=>[a.total,a.n_preguntas,a.n_parciales,a.aciertos,a.errores,a.tiempos_agotados,
+  a.porcentaje_aciertos,a.tiempo_promedio_s];
+const columnas=["Turnos","Preguntas","Turnos parciales","Aciertos","Errores","Agotados","Aciertos (%)","Media (s)"];
+function estudiantes() {
+  const {form,cont,consultar}=filtros();
+  campo(cont,"Nombre del estudiante","buscar","search").maxLength=60;
+  periodo(cont);
+  form.append(crear("small","Con competencia, los puntos corresponden a partidas completas que incluyeron esa competencia."));
+  function listar(datos,pagina=1) {
+    return consultar("estudiantes",{...datos,pagina},(r,d)=>{
+      d.append(tabla("Estudiantes",["Nombre","Puntos acumulados","Partidas finalizadas","Última actividad (UTC)"],
+        r.items.map(a=>[boton(`${a.nombre} (#${a.id})`,()=>abrir(a.id)),puntos(a),a.partidas_finalizadas,fecha(a.actividad_reciente)])));
+      paginar(d,r,n=>listar(datos,n));
+      function abrir(id,n=1) {
+        const {buscar,...f}=datos;
+        return consultar(`estudiantes/${id}`,{...f,pagina:n},(v,s)=>{
+          const a=v.respuestas;
+          s.append(boton("Volver al listado",()=>listar(datos,pagina)),crear("h2",v.estudiante.nombre),
+            crear("p",`Puntos: ${puntos(v.resumen)} · Partidas finalizadas: ${v.resumen.partidas_finalizadas}`),
+            tabla("Resultados",["Competencia",...columnas],[["Total",...cifras(a)],
+              ...Object.entries(v.por_competencia).map(([c,t])=>[competencia(c),...cifras(t)])]),
+            crear("p",`Tiempo (s) · Mínimo: ${numero(a.tiempo_min_s)} · Mediana: ${numero(a.tiempo_mediana_s)} · Máximo: ${numero(a.tiempo_max_s)}`),
+            crear("p",`Con ayuda: ${v.ayudas.con_ayuda} · Sin ayuda: ${v.ayudas.sin_ayuda}`),
+            crear("p",uso(v.ayudas)),crear("h3","Historial (UTC)"));
+          if(!v.historial.total) s.append("Sin actividad");
+          for(const p of v.historial.items) {
+            const detalle=crear("details");
+            detalle.append(crear("summary",`${fecha(p.fecha)} · ${p.parcial?"Parcial · ":""}${p.acredita_puntos?
+              p.desenlace+" · "+numero(p.puntaje)+" puntos":"No suma puntos"}`),
+              tabla("Turnos conocidos",["Turno","Competencia","Resultado","Segundos","Ayudas"],
+                p.turnos.map(t=>[t.orden,competencia(t.competencia),t.resultado,t.tiempo_ms/1000,t.comodines.join(", ")||"Ninguna"])));
+            s.append(detalle);
+          }
+          paginar(s,v.historial,m=>abrir(id,m));
+        });
+      }
+    });
+  }
+  enviar(form,"Buscar",listar);
+  return listar({});
+}
+const motivos={sin_observaciones:"Sin datos",observaciones_insuficientes:"Observaciones insuficientes",
+  desviacion_cero:"Desviación cero",sin_observaciones_anteriores:"Sin datos del mes anterior"};
+function estadisticas() {
+  const {form,cont,consultar}=filtros();
+  const variable=campo(cont,"Variable","variable",[["aciertos","Aciertos (%)"],["tiempo","Tiempo (s)"],["puntaje","Puntaje de partida"]]);
+  const c=periodo(cont), nota=crear("small");
+  form.append(nota);
+  variable.onchange=()=>{
+    c.disabled=variable.value==="puntaje";
+    if(c.disabled) c.value="";
+    nota.textContent=c.disabled?"El puntaje abarca toda la partida.":"";
+  };
+  function ver(datos) {
+    return consultar("estadisticas",datos,(r,d)=>{
+      const v=r.variable;
+      d.append(crear("h2",`${v.nombre} · ${v.unidad}`),crear("p",v.descripcion),
+        tabla("Grupo de referencia",["Estudiantes con datos","Media","Mediana","Moda","Mínimo","Máximo","Desviación poblacional"],
+          [[r.n,r.media,r.mediana,r.modas.map(numero).join(" · ")||(r.n?"Sin moda":"Sin datos"),r.minimo,r.maximo,r.desviacion_estandar]]),
+        crear("p",r.formula_z),crear("small",`Mínimo: ${r.minimo_observaciones} estudiantes con datos. ${r.advertencia}`),
+        tabla("Puntuación interna",["Estudiante",v.nombre,"Evidencia","z"],r.estudiantes.map(a=>
+          [`${a.nombre} (#${a.id})`,a.valor,Object.entries(a.evidencia).map(([k,n])=>`${k.replaceAll("_"," ")}: ${n}`).join(" · "),
+          a.z??motivos[a.motivo_sin_z]])));
+      if(r.motivo) d.append(crear("p",`Sin puntuación z: ${motivos[r.motivo]}.`));
+    });
+  }
+  enviar(form,"Comparar",ver);
+  return ver({variable:variable.value});
+}
+async function seguimiento(turno) {
+  const {form,cont,grupo,consultar}=filtros();
+  const alumno=campo(cont,"Estudiante","estudiante_id",[]);
+  const ahora=new Date(), fin=ahora.toISOString().slice(0,7);
+  ahora.setUTCDate(1);
+  ahora.setUTCMonth(ahora.getUTCMonth()-1);
+  campo(cont,"Desde (UTC)","desde","month",ahora.toISOString().slice(0,7)).required=true;
+  campo(cont,"Hasta (UTC)","hasta","month",fin).required=true;
+  const opciones=new Map();
+  for(const g of contexto.grupos) for(const m of g.miembros) opciones.set(m.id,m.nombre);
+  if(contexto.rol==="admin") {
+    for(const c of await api("/docencia/cuentas")) if(c.rol==="estudiante") opciones.set(c.id,c.nombre);
+    if(turno!==revision) return;
+  }
+  grupo.onchange=()=>{
+    const g=contexto.grupos.find(x=>x.id===Number(grupo.value));
+    alumno.replaceChildren(new Option("Todos",""));
+    for(const [id,nombre] of opciones) if(!g||g.miembros.some(m=>m.id===id))
+      alumno.add(new Option(`${nombre} (#${id})`,id));
+  };
+  grupo.onchange();
+  function ver(datos) {
+    return consultar("seguimiento",datos,(r,d)=>{
+      d.append(crear("h2","Evolución mensual"),crear("p",`Mínimo: ${r.minimo_observaciones} turnos en cada mes. ${r.advertencia}`));
+      for(const [c,serie] of Object.entries(r.por_competencia)) {
+        const bloque=crear("details"), total=serie.reduce((s,a)=>s+a.total,0);
+        bloque.open=total>0;
+        bloque.append(crear("summary",`${competencia(c)} · ${total} turnos`));
+        if(total) {
+          bloque.append(tabla("Resultados por mes",["Mes","Cambio en puntos porcentuales",...columnas,"Partidas"],
+            serie.map(a=>[a.periodo,a.tendencia?`${a.tendencia} (${numero(a.delta_porcentaje_aciertos)})`:
+              motivos[a.motivo_tendencia],...cifras(a),a.n_partidas])),
+            tabla("Uso de ayudas",["Mes","Ayudas",...columnas],
+              serie.flatMap(a=>[[a.periodo,"Con ayuda",...cifras(a.con_ayuda)],[a.periodo,"Sin ayuda",...cifras(a.sin_ayuda)]])));
+          for(const a of serie) bloque.append(crear("small",`${a.periodo} · ${uso({por_tipo:a.por_comodin})}`));
+        } else bloque.append("Sin datos en el periodo.");
+        d.append(bloque);
+      }
+      d.append(crear("h2","Tutor"),crear("p",r.etiqueta_tutor));
+      if(!r.orientacion_tutor.length) d.append("Sin resúmenes guardados.");
+      for(const t of r.orientacion_tutor) {
+        const detalle=crear("details"), texto=crear("p",t.texto);
+        texto.style.whiteSpace="pre-wrap";
+        detalle.append(crear("summary",`${opciones.get(t.estudiante_id)} (#${t.estudiante_id}) · ${fecha(t.creado_en)} UTC · ${t.origen||"Tutor"}${t.parcial?" · Parcial":""}`),texto);
+        d.append(detalle);
+      }
+    });
+  }
+  enviar(form,"Ver evolución",ver);
+  return ver(Object.fromEntries(new FormData(form)));
+}
 </script>
 </html>
