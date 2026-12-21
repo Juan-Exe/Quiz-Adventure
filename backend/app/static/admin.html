@@ -3,13 +3,18 @@
 <meta charset="utf-8">
 <link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Banco de preguntas · Quiz Adventure</title>
+<title>Módulo de administración · Quiz Adventure</title>
 <style>
 *{box-sizing:border-box}
 body{margin:auto;padding:clamp(16px,4vw,60px);max-width:1380px;color:#ecf6ea;
 background:repeating-linear-gradient(115deg,#13394133 0 1px,transparent 1px 5px),#062733;
 font:17px/1.5 "Crimson Pro",Georgia,serif;color-scheme:dark}
-h1,h2,p{margin:0 0 .6em} h1{font-size:clamp(2rem,5vw,3rem)}
+h1,h2,p{margin:0 0 .6em} h1{font-size:clamp(2rem,5vw,3rem);text-wrap:balance;clear:both}
+#seccion{color:#edcf94;font-size:1.4rem}
+#seccion:empty{display:none}
+.ranking :is(th,td){min-width:0;padding:8px 4px}
+.ranking :is(th,td):last-child{text-align:right}
+.ranking :is(th,td):not(:nth-child(2)){width:5rem}
 section,form{padding:clamp(16px,2vw,32px);background:#103c45;color:#ecf6ea;border:3px double #60948e;
 box-shadow:inset 0 0 22px #03222ba6;min-width:0}
 input,select,textarea,button{font:inherit;color:inherit;background:#092e39;border:1px solid #739f9e;
@@ -42,7 +47,8 @@ button{touch-action:manipulation;overflow-wrap:anywhere}
 @media(max-width:800px){main,.par{grid-template-columns:1fr;gap:8px}}
 </style>
 <header><button id="salir" hidden style="float:right">Cerrar sesión</button>
-Quiz Adventure<h1>Banco de preguntas</h1></header>
+Quiz Adventure<h1>Módulo de administración</h1>
+<p id="seccion" aria-live="polite"></p></header>
 <p id="aviso" role="status" tabindex="-1"></p>
 <form id="login">
   <h2>Acceso de autor</h2>
@@ -114,7 +120,7 @@ function cerrar() {
   contexto = null;
   revision++;
   for (const nodo of [$("nav"),panel]) { nodo.hidden=true; nodo.replaceChildren(); }
-  $("h1").textContent="Banco de preguntas";
+  $("#seccion").textContent="";
   token = "";
   banco = [];
   $("#lista").replaceChildren();
@@ -287,6 +293,7 @@ async function navegar(nombre) {
   vistas.Estudiantes=estudiantes;
   vistas["Estadísticas"]=estadisticas;
   vistas.Seguimiento=seguimiento;
+  vistas.Ranking=ranking;
   if(contexto.rol==="admin") vistas["Cuentas y grupos"]=gestion;
   nav.hidden=false;
   nav.replaceChildren();
@@ -295,7 +302,7 @@ async function navegar(nombre) {
     b.setAttribute("aria-pressed",String(titulo===nombre));
     nav.append(b);
   }
-  $("h1").textContent=nombre;
+  $("#seccion").textContent=nombre;
   $("main").hidden=!!vistas[nombre];
   panel.hidden=!$("main").hidden;
   panel.replaceChildren();
@@ -382,6 +389,21 @@ function tabla(titulo,encabezados,filas) {
   if(!filas.length) div.replaceChildren(crear("p",`${titulo}: sin datos para esta consulta.`));
   return div;
 }
+function ranking() {
+  const {form,grupo,consultar}=filtros();
+  grupo.options[0].textContent="Global · todos los estudiantes";
+  function ir(pagina) {
+    return consultar("ranking",{pagina,grupo_id:grupo.value},(r,div)=>{
+      const t=tabla("Puntos acumulados",["Puesto","Nombre","Puntos"],
+        r.items.map(f=>[f.puesto,crear("span",f.nombre),f.puntos]));
+      t.classList.add("ranking");
+      div.append(t);
+      paginar(div,r,ir);
+    });
+  }
+  enviar(form,"Consultar ranking",()=>ir(1));
+  return ir(1);
+}
 function filtros() {
   const form=crear("form"), cont=crear("div"), salida=crear("div");
   salida.setAttribute("aria-live","polite");
@@ -395,7 +417,8 @@ function filtros() {
     salida.textContent="Consultando…";
     const params=new URLSearchParams(Object.entries(datos).filter(([,v])=>v!==""));
     try {
-      const r=await api(`/docencia/${ruta}?${params}`);
+      const base=ruta==="ranking"?"/ranking":`/docencia/${ruta}`;
+      const r=await api(`${base}?${params}`);
       if(n!==solicitud||turno!==revision) return;
       salida.replaceChildren();
       dibujar(r,salida);

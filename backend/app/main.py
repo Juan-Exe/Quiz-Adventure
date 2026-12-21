@@ -15,6 +15,7 @@ from .tutor import router as tutor_router
 from .escritas import router as escritas_router
 from .docencia import router as docencia_router
 from .reportes import router as reportes_router
+from .ranking import router as ranking_router
 
 models.Base.metadata.create_all(bind=engine)
 
@@ -35,6 +36,7 @@ app.include_router(tutor_router)
 app.include_router(escritas_router)
 app.include_router(docencia_router)
 app.include_router(reportes_router)
+app.include_router(ranking_router)
 
 STATIC_DIR = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")

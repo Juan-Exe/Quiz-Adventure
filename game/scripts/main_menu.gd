@@ -14,19 +14,20 @@ static var ruta_invitado := ""
 func _ready() -> void:
 	acceso.cambio.connect(_actualizar_menu)
 	acceso.get_node("Perfil").pressed.connect(_abrir_perfil)
+	caja.get_node("Ranking").pressed.connect(_abrir_perfil.bind(true))
 	caja.resized.connect(_ajustar_panel)
 	_ajustar_panel.call_deferred()
 	$ConfirmarNueva.confirmed.connect(_nueva_partida)
 	$CenterContainer/VBoxContainer/BotonContinuar.pressed.connect(_continuar)
 	_actualizar_menu()
 
-func _abrir_perfil() -> void:
+func _abrir_perfil(ranking := false) -> void:
 	if acceso.token.is_empty() or not acceso.pendiente.is_empty() or not $CenterContainer.visible:
 		return
 	$CenterContainer.hide()
 	$Panel.hide()
-	var perfil := preload("res://scripts/perfil.gd").new()
-	perfil.name = "Perfil"
+	var perfil = preload("res://scripts/ranking.gd").new() if ranking else preload("res://scripts/perfil.gd").new()
+	perfil.name = "Ranking" if ranking else "Perfil"
 	perfil.cerrar.connect(func():
 		perfil.queue_free()
 		$CenterContainer.show()
@@ -45,6 +46,8 @@ func _actualizar_menu() -> void:
 	var ocupado: bool = acceso.pendiente != ""
 	caja.get_node("BotonJugar").visible = not formulario and not acceso.token.is_empty()
 	caja.get_node("BotonJugar").disabled = ocupado
+	caja.get_node("Ranking").visible = not formulario and not acceso.token.is_empty()
+	caja.get_node("Ranking").disabled = ocupado
 	caja.get_node("BotonContinuar").disabled = ocupado
 	caja.get_node("BotonSalir").visible = not formulario
 	if formulario:

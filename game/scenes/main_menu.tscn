@@ -181,6 +181,13 @@ custom_minimum_size = Vector2(600, 64)
 theme_override_font_sizes/font_size = 31
 text = "Volver al menú"
 
+[node name="Ranking" type="Button" parent="CenterContainer/VBoxContainer"]
+visible = false
+layout_mode = 2
+custom_minimum_size = Vector2(600, 64)
+theme_override_font_sizes/font_size = 31
+text = "Ranking"
+
 [node name="BotonSalir" type="Button" parent="CenterContainer/VBoxContainer"]
 layout_mode = 2
 custom_minimum_size = Vector2(600, 64)

@@ -47,7 +47,7 @@ Actualizar este registro con sistema operativo, versiones, resultados y pendient
 | Fase 1 — Brian | Completada. HU-01 a HU-04 e integración verificadas en el equipo de Brayan. |
 | Fase 2 — Valentina | HU-05 a HU-08 completadas y verificadas. Queda la revisión editorial de Master. |
 | Fase 3, profesores — Valentina | HU-09 a HU-12 completadas y verificadas el 21/12/2026. |
-| Fase 3, ranking — Brian | Siguiente bloque. Pendiente de intervención de Brian. |
+| Fase 3, ranking — Valentina | Juan Diego autoriza expresamente el 21/12/2026 que Valentina adelante HU-13, originalmente asignada a Brian, y ajuste el título de `/admin` en esta sesión. Implementación e integración verificadas. Revisión visual final con Juan Diego pendiente. |
 
 Actualizar este estado y registrar el avance por historia al trabajar. Antes de implementar, contrastar el registro con el código y las pruebas existentes para no repetir ni atribuir trabajo que todavía no se haya verificado.
 
@@ -374,7 +374,7 @@ Comunicación Escrita requiere esta distinción porque el módulo oficial utiliz
 
 ### HU-13. Tabla de ranking
 
-**Responsable: Brian.**
+**Responsable en esta sesión: Valentina**, por reasignación expresa de Juan Diego. Esta excepción prevalece sobre el reparto original y su regla de entrega.
 
 *Como estudiante o profesor, quiero consultar una clasificación para conocer la posición de los usuarios según sus puntos.*
 
@@ -391,7 +391,13 @@ Comunicación Escrita requiere esta distinción porque el módulo oficial utiliz
 
 **Cierre de fase:** comprobar el recorrido completo entre estudiante y profesor: jugar, guardar, consultar el resultado, revisar estadísticas y verificar la actualización del ranking.
 
-**Entrega final:** Brian cierra el ranking y deja las pruebas, el estado del plan y los pendientes preparados para revisión con Juan Diego.
+**Entrega final de Valentina · 21/12/2026.** Se adelanta el bloque originalmente asignado a Brian con autorización expresa de Juan Diego. Los seis criterios de HU-13 se verificaron con el alcance aprobado para esta sesión. Evidencia y archivos en [PRUEBAS.md](PRUEBAS.md).
+
+- `GET /ranking` requiere sesión. Los tres roles ven la clasificación global, incluidos estudiantes sin grupo. Profesor y administración pueden limitarla a un grupo autorizado. El alcance global solo abre la clasificación; las fichas y las estadísticas mantienen sus permisos. Sin filtros por competencia o periodo.
+- Se suman los medios puntos de los cierres validados, una vez por partida. Los estudiantes sin partidas participan con cero. Los empates comparten puesto (1, 1, 3). Se ordena por puntos descendentes, `lower(nombre)` e identificador internos ascendentes. SQLite y PostgreSQL pueden ordenar las tildes de forma distinta según la intercalación y conversión de mayúsculas. Páginas de 20 por defecto, máximo 100. `mi_posicion` se calcula antes del corte.
+- Solo participan cuentas de rol estudiante. Una cuenta de prueba registrada con ese rol también participa por decisión expresa. Se muestra el nombre visible tal como fue registrado. El ranking omite identificadores, correos de cuenta y credenciales. Se recomienda evitar datos privados en el nombre visible.
+- Godot incluye Ranking desde el menú. `/admin` conserva «Banco de preguntas» como pestaña interna y muestra «Módulo de administración» en el acceso y las secciones, incluida Ranking.
+- Cierre integrado: checkpoint sin puntos acreditados, recuperación, cierre con 85 puntos y coincidencia entre perfil, ranking global, grupo, ficha y estadísticas de una partida. Sigue Juan Diego con la revisión estética, incluida la ventana nativa de Godot. Se conserva el pendiente editorial de las diez Master.
 
 ## Criterio de finalización del plan
 
